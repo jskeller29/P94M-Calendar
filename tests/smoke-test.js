@@ -231,9 +231,10 @@ test('Set ParentSquare feed link: rejects other links, saves a real one, can rem
   env.ui.promptAnswer = { button: 'OK', text: 'https://example.com/calendar.ics' };
   setParentSquareLink();
   assert.ok(/doesn't look like a ParentSquare/.test(env.ui.alerts.pop()));
-  env.ui.promptAnswer = { button: 'OK', text: 'webcal://parentsquare.com/schools/9/users/abc/calendar.ics' };
+  env.ui.promptAnswer = { button: 'OK', text: '  webcal://parentsquare.com/schools/9/users/abc/calendar.ics ' };
   setParentSquareLink();
   assert.strictEqual(env.props.PARENTSQUARE_FEED_URL, 'webcal://parentsquare.com/schools/9/users/abc/calendar.ics');
+  assert.ok(/Saved/.test(env.ui.alerts.pop()));
   env.ui.promptAnswer = { button: 'OK', text: '' };
   setParentSquareLink();
   assert.strictEqual(env.props.PARENTSQUARE_FEED_URL, undefined);

@@ -9,6 +9,9 @@
  * America/New_York (set in appsscript.json). Both feeds use Eastern time.
  */
 
+/** Release of this file. Menu.gs checks that all six files have the same one (see RELEASE_). */
+const RELEASE_ICS_ = 3;
+
 const WEEKDAYS_ = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 const MAX_OCCURRENCES_ = 1000;
 const MAX_RRULE_PERIODS_ = 5000;

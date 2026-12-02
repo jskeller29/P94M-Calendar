@@ -2,6 +2,25 @@
  * Menu.gs: the Calendar Tools menu and the sync run itself.
  */
 
+/**
+ * The code's release. Every file declares its own (RELEASE_CONFIG_, ...);
+ * bump all six together. The project is updated by pasting files into the
+ * Apps Script editor, so this catches a file that was missed.
+ */
+const RELEASE_ = 3;
+
+/** Files whose release doesn't match RELEASE_, e.g. ["Config.gs"]. */
+function outdatedFiles_(releases) {
+  const found = releases || {
+    Config: typeof RELEASE_CONFIG_ === 'undefined' ? 0 : RELEASE_CONFIG_,
+    Ics: typeof RELEASE_ICS_ === 'undefined' ? 0 : RELEASE_ICS_,
+    Events: typeof RELEASE_EVENTS_ === 'undefined' ? 0 : RELEASE_EVENTS_,
+    CalendarSync: typeof RELEASE_CALENDAR_SYNC_ === 'undefined' ? 0 : RELEASE_CALENDAR_SYNC_,
+    Sheets: typeof RELEASE_SHEETS_ === 'undefined' ? 0 : RELEASE_SHEETS_,
+  };
+  return Object.keys(found).filter(f => found[f] !== RELEASE_).map(f => f + '.gs');
+}
+
 function onOpen() {
   const ui = SpreadsheetApp.getUi();
   ui.createMenu('Calendar Tools')
@@ -10,13 +29,14 @@ function onOpen() {
     .addSeparator()
     .addItem('Hide selected events', 'hideSelectedEvents')
     .addSeparator()
+    .addItem('Set ParentSquare feed link…', 'setParentSquareLink')
+    .addItem('Check ParentSquare link', 'checkParentSquareLink')
+    .addSeparator()
     .addItem('Turn on hourly auto-sync', 'turnOnAutoSync')
     .addItem('Turn off auto-sync', 'turnOffAutoSync')
     .addSeparator()
     .addSubMenu(ui.createMenu('Settings')
       .addItem('Open Settings tab', 'openSettings')
-      .addItem('Set ParentSquare feed link…', 'setParentSquareLink')
-      .addItem('Check ParentSquare link', 'checkParentSquareLink')
       .addItem('Delete old tabs from the previous version…', 'deleteOldTabs'))
     .addToUi();
 }
@@ -35,6 +55,11 @@ function runSync_(opts) {
   const summary = { mode: opts.preview ? 'Preview' : 'Sync', startedAt: new Date(), errors: [], warnings: [], calendars: [] };
   try {
     toast_(opts.preview ? 'Building a preview…' : 'Syncing calendars…', -1);
+    const outdated = outdatedFiles_();
+    if (outdated.length) {
+      throw new Error('Out of date: ' + outdated.join(', ') + '. Nothing was changed. In Extensions ▸ Apps Script, ' +
+        'replace all six files (Config, Ics, Events, CalendarSync, Sheets, Menu) with the latest versions from GitHub.');
+    }
     // Old triggers would fail every hour now that their functions are gone.
     if (removeTriggersFor_(OLD_TRIGGER_FUNCTIONS_)) {
       summary.warnings.push('Removed a scheduled run left from the previous version. Use Calendar Tools ▸ Turn on hourly auto-sync to schedule syncs again.');
@@ -58,11 +83,11 @@ function runSync_(opts) {
     if (psUrl && !psVevents.length) {
       throw new Error('The ParentSquare feed came back with no events at all. It normally lists our General ' +
         'calendar\'s events too, so something is wrong. Nothing was changed. ' +
-        'Calendar Tools ▸ Settings ▸ Check ParentSquare link shows what ParentSquare sent.');
+        'Calendar Tools ▸ Check ParentSquare link shows what ParentSquare sent.');
     }
     if (!psUrl) {
       summary.warnings.push('The ParentSquare feed link isn\'t set, so ParentSquare duplicates are not being removed. ' +
-        'Set it with Calendar Tools ▸ Settings ▸ Set ParentSquare feed link.');
+        'Set it with Calendar Tools ▸ Set ParentSquare feed link.');
     }
 
     const plan = planSync_({
@@ -214,19 +239,20 @@ function setParentSquareLink() {
     (saved ? '\n\nA link is already saved. A new one replaces it; leave this empty and click OK to remove it.' : ''),
     ui.ButtonSet.OK_CANCEL);
   if (response.getSelectedButton() !== ui.Button.OK) return;
-  const url = response.getResponseText().trim();
+  const typed = response.getResponseText().trim();
+  const url = normalizeParentSquareLink_(typed);
   const props = PropertiesService.getScriptProperties();
-  if (!url) {
+  if (!typed) {
     if (saved) props.deleteProperty(PS_URL_PROPERTY_);
-  } else if (!normalizeParentSquareLink_(url)) {
-    ui.alert('That doesn\'t look like a ParentSquare calendar link. Nothing was changed.');
+  } else if (!url) {
+    ui.alert('That doesn\'t look like a ParentSquare calendar link (it should contain parentsquare.com/). Nothing was changed.');
     return;
   } else {
-    props.setProperty(PS_URL_PROPERTY_, normalizeParentSquareLink_(url));
+    props.setProperty(PS_URL_PROPERTY_, url);
   }
   settingsSheet_();
   updateParentSquareStatus_();
-  ui.alert(url ? 'Saved. The next sync will check ParentSquare for duplicates.' : 'Removed.');
+  ui.alert(url ? 'Saved. Use Calendar Tools ▸ Check ParentSquare link to test it, then Sync now.' : 'Removed.');
 }
 
 /** Downloads the saved ParentSquare feed and says what's in it. */
@@ -235,7 +261,7 @@ function checkParentSquareLink() {
   const url = getParentSquareUrl_();
   if (!url) {
     ui.alert('Check ParentSquare link', 'No ParentSquare link is saved. Paste it into the "ParentSquare feed" row ' +
-      'on the Settings tab, or use Calendar Tools ▸ Settings ▸ Set ParentSquare feed link.', ui.ButtonSet.OK);
+      'on the Settings tab, or use Calendar Tools ▸ Set ParentSquare feed link.', ui.ButtonSet.OK);
     return;
   }
   let text;

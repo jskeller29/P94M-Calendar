@@ -47,11 +47,37 @@ test('...and the second sync removes both duplicates from General', () => {
   assert.strictEqual(row[4], 2, 'General: 2 removed');
 });
 
-test('a link pasted without webcal:// or https:// also works', () => {
+test('a link pasted into any other cell of the Settings tab is picked up too', () => {
+  delete env.props.PARENTSQUARE_FEED_URL;
+  const settings = ss.getSheetByName('Settings');
+  const notesRow = settings.data.findIndex(r => r[0] === 'ParentSquare feed') + 1;
+  settings.getRange(notesRow, 3).setValue('ParentSquare link: ' + LINK + '.'); // the Notes column, with text around it
+  syncNow();
+  assert.strictEqual(env.props.PARENTSQUARE_FEED_URL, LINK);
+  assert.ok(settings.text().indexOf('parentsquare.com/schools') === -1, 'link removed from the sheet');
+  const elsewhere = ss.getSheetByName('Settings').getLastRow() + 2;
+  delete env.props.PARENTSQUARE_FEED_URL;
+  settings.getRange(elsewhere, 1).setValue(LINK); // below everything else
+  syncNow();
+  assert.strictEqual(env.props.PARENTSQUARE_FEED_URL, LINK);
+  assert.strictEqual(settings.getRange(elsewhere, 1).getValue(), '');
+  assert.ok(/duplicate check \| On/.test(ss.getSheetByName('Dashboard').text()));
+});
+
+test('links are found with or without webcal:// or https://, ignoring text around them', () => {
   assert.strictEqual(normalizeParentSquareLink_('parentsquare.com/schools/1/users/x/calendar.ics'),
     'https://parentsquare.com/schools/1/users/x/calendar.ics');
+  assert.strictEqual(normalizeParentSquareLink_('this is the link: ' + LINK + ', thanks'), LINK);
   assert.strictEqual(normalizeParentSquareLink_('https://example.com/calendar.ics'), '');
+  assert.strictEqual(normalizeParentSquareLink_('https://calendar.google.com/calendar/ical/c_353ce%40group.calendar.google.com/public/basic.ics'), '');
   assert.strictEqual(normalizeParentSquareLink_('✓ Saved'), '');
+});
+
+test('all six files are the same release, and the Dashboard shows it', () => {
+  assert.deepStrictEqual(outdatedFiles_(), []);
+  assert.deepStrictEqual(outdatedFiles_({ Config: 0, Ics: RELEASE_, Events: RELEASE_, CalendarSync: 2, Sheets: RELEASE_ }),
+    ['Config.gs', 'CalendarSync.gs']);
+  assert.ok(new RegExp('Version \\| Release ' + RELEASE_).test(ss.getSheetByName('Dashboard').text()));
 });
 
 done();

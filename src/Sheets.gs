@@ -8,6 +8,9 @@
  *   Settings      feed links, calendar IDs, options (Config.gs)
  */
 
+/** Release of this file. Menu.gs checks that all six files have the same one (see RELEASE_). */
+const RELEASE_SHEETS_ = 3;
+
 const EVENTS_HEADER_ = ['Date', 'Time', 'Event', 'Calendars', 'Status', 'Source', 'Sites', 'Location', 'Details', 'Link', 'Event ID'];
 const HIDDEN_HEADER_ = ['Event ID', 'Event', 'Date', 'Hidden on'];
 const HEADER_BG_ = '#e8eef6';
@@ -98,8 +101,8 @@ function writeParentSquareSheet_(plan, checked) {
   const header = ['Date', 'Time', 'ParentSquare post', 'Same event on the website', 'What happened'];
   let intro;
   if (!checked) {
-    intro = '⚠ ParentSquare was NOT checked: no ParentSquare feed link is saved. Paste the link into the ' +
-      '"ParentSquare feed" row on the Settings tab (or use Calendar Tools ▸ Settings ▸ Set ParentSquare feed link), then sync again.';
+    intro = '⚠ ParentSquare was NOT checked: no ParentSquare feed link is saved. Use Calendar Tools ▸ ' +
+      'Set ParentSquare feed link… (or paste the link anywhere on the Settings tab), then sync again.';
   } else if (plan.posts.length) {
     intro = 'ParentSquare\'s own posts with a calendar date. When one matches a website event, the website copy is left off General so ParentSquare doesn\'t show it twice.';
   } else {
@@ -185,8 +188,9 @@ function writeDashboard_(summary) {
     (preview ? '  (preview)' : ''));
   push('Result', result);
   push('Auto-sync', autoSync ? 'On, every hour' : 'Off. Turn on with Calendar Tools ▸ Turn on hourly auto-sync');
-  push('ParentSquare duplicate check', psSet ? 'On' : 'Off: ParentSquare feed link not set');
-  const labelRows = [4, 5, 6, 7];
+  push('ParentSquare duplicate check', psSet ? 'On' : 'Off: ParentSquare feed link not set (Calendar Tools ▸ Set ParentSquare feed link…)');
+  push('Version', 'Release ' + (typeof RELEASE_ === 'undefined' ? '?' : RELEASE_));
+  const labelRows = [4, 5, 6, 7, 8];
   let sectionRows = [];
   let tableHeaderRow = 0;
 

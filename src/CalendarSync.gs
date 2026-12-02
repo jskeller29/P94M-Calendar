@@ -17,6 +17,9 @@
  * old script would have.
  */
 
+/** Release of this file. Menu.gs checks that all six files have the same one (see RELEASE_). */
+const RELEASE_CALENDAR_SYNC_ = 3;
+
 const TAG_KEY_ = 'p94mKey';
 const TAG_SIG_ = 'p94mSig';
 const MIGRATED_PREFIX_ = 'MIGRATED_';

@@ -6,8 +6,11 @@
  *
  * The ParentSquare feed link is NOT here. It contains a personal access
  * token and this repository is public, so it is kept in the script's private
- * Script Properties (Calendar Tools ▸ Settings ▸ Set ParentSquare feed link).
+ * Script Properties (Calendar Tools ▸ Set ParentSquare feed link).
  */
+
+/** Release of this file. Menu.gs checks that all six files have the same one (see RELEASE_). */
+const RELEASE_CONFIG_ = 3;
 
 const SHEETS_ = {
   dashboard: 'Dashboard',
@@ -52,7 +55,7 @@ const SETTING_ROWS_ = [
   { key: 'websiteFeedUrl', label: 'Website (Edlio) feed', type: 'text',
     help: 'The p94m.org calendar feed. webcal:// links work too.' },
   { key: 'parentSquare', label: 'ParentSquare feed', type: 'status',
-    help: 'Paste the ParentSquare calendar link into the Value cell (or use Calendar Tools ▸ Settings ▸ Set ParentSquare feed link). At the next sync it is moved into the script\'s private storage and replaced with "✓ Saved".' },
+    help: 'Use Calendar Tools ▸ Set ParentSquare feed link, or paste the link anywhere on this tab: at the next sync it is moved into the script\'s private storage and removed from the sheet.' },
   { key: 'generalCalendarId', label: 'General calendar ID', type: 'text',
     help: 'The calendar ParentSquare imports. School-wide and unassigned events go here.' },
   { key: 'pastDays', label: 'Days of past events to keep in sync', type: 'number',
@@ -77,17 +80,13 @@ function readConfig_() {
   const settingsAt = values.findIndex(r => String(r[0]).trim() === SETTINGS_HEADER_[0] && String(r[1]).trim() === SETTINGS_HEADER_[1]);
   const sitesAt = values.findIndex(r => String(r[0]).trim() === SITES_HEADER_[0] && String(r[1]).trim() === SITES_HEADER_[1]);
 
+  captureParentSquareLink_(sheet, values);
+
   if (settingsAt >= 0) {
     for (let i = settingsAt + 1; i < values.length && String(values[i][0]).trim(); i++) {
       const row = SETTING_ROWS_.find(s => s.label === String(values[i][0]).trim());
-      if (!row) continue;
+      if (!row || row.type === 'status') continue;
       const v = values[i][1];
-      if (row.key === 'parentSquare') {
-        // A link pasted straight into this cell is moved into Script Properties.
-        const link = normalizeParentSquareLink_(v);
-        if (link) PropertiesService.getScriptProperties().setProperty(PS_URL_PROPERTY_, link);
-        continue;
-      }
       if (row.type === 'number') {
         const n = parseInt(v, 10);
         if (n >= 0) config[row.key] = n;
@@ -119,11 +118,38 @@ function getParentSquareUrl_() {
   return PropertiesService.getScriptProperties().getProperty(PS_URL_PROPERTY_) || '';
 }
 
-/** The link if `value` is a ParentSquare feed link (webcal://, https:// or no scheme), else ''. */
+const PS_LINK_PATTERN_ = /(?:(?:webcal|https?):\/\/)?(?:[a-z0-9-]+\.)*parentsquare\.com\/[^\s"'<>]+/i;
+
+/**
+ * The ParentSquare feed link found in `value` (webcal://, https:// or no
+ * scheme; surrounding text is ignored), or '' if there is none.
+ */
 function normalizeParentSquareLink_(value) {
-  let text = String(value || '').trim();
-  if (/^([a-z0-9-]+\.)*parentsquare\.com\//i.test(text)) text = 'https://' + text;
-  return /^(webcal|https?):\/\/([a-z0-9-]+\.)*parentsquare\.com\/\S+$/i.test(text) ? text : '';
+  const m = String(value || '').match(PS_LINK_PATTERN_);
+  if (!m) return '';
+  const link = m[0].replace(/[.,;:)\]]+$/, '');
+  return /^(webcal|https?):\/\//i.test(link) ? link : 'https://' + link;
+}
+
+/**
+ * A ParentSquare link typed or pasted anywhere on the Settings tab is saved
+ * in Script Properties and removed from the sheet. Returns true if one was found.
+ */
+function captureParentSquareLink_(sheet, values) {
+  for (let r = 0; r < values.length; r++) {
+    for (let c = 0; c < values[r].length; c++) {
+      const text = String(values[r][c]);
+      const m = text.match(PS_LINK_PATTERN_);
+      const link = m && normalizeParentSquareLink_(text);
+      if (!link) continue;
+      PropertiesService.getScriptProperties().setProperty(PS_URL_PROPERTY_, link);
+      const rest = text.replace(m[0], '').trim();
+      values[r][c] = rest ? text.replace(m[0], '(saved privately)') : '';
+      sheet.getRange(r + 1, c + 1).setValue(safeCell_(values[r][c]));
+      return true;
+    }
+  }
+  return false;
 }
 
 function settingsSheet_() {

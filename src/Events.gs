@@ -15,6 +15,9 @@
  * Plain JavaScript only (no Apps Script services), so tests/run-tests.js covers it.
  */
 
+/** Release of this file. Menu.gs checks that all six files have the same one (see RELEASE_). */
+const RELEASE_EVENTS_ = 3;
+
 const GENERAL_ = 'General';
 const SOURCE_WEBSITE_ = 'Website';
 const SOURCE_PARENTSQUARE_ = 'ParentSquare';

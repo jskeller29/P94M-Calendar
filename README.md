@@ -57,9 +57,10 @@ with ParentSquare's title and start time and the website's other details.
 | Sync now | Reads both feeds and updates the calendars. |
 | Preview (no calendar changes) | Same, but only fills in the tabs and shows what *would* change. |
 | Hide selected events | Select rows on the Events tab first. Those events come off the calendars. |
+| Set ParentSquare feed link… | Stores the ParentSquare link privately (see below). |
+| Check ParentSquare link | Downloads the saved feed and lists the ParentSquare posts in it. |
 | Turn on / off hourly auto-sync | Runs the sync every hour. Google emails you if a run fails. |
-| Settings ▸ Set ParentSquare feed link… | Stores the ParentSquare link privately (see below). |
-| Settings ▸ Check ParentSquare link | Downloads the saved feed and lists the ParentSquare posts in it. |
+| Settings ▸ Open Settings tab | |
 | Settings ▸ Delete old tabs… | Removes `OUTPUT` and the per-site tabs from the previous version. |
 
 Tabs:
@@ -95,9 +96,14 @@ other untagged events in the sync range, as the old version would have.
 - If no ParentSquare link is saved, the sync still runs, but the Dashboard and
   the ParentSquare tab say in red that ParentSquare was not checked.
 - If the website feed comes back empty, the sync stops without changing anything.
+- If the six script files aren't all the same release (one was missed when
+  updating), the sync stops and the Dashboard names the out-of-date files.
 - Only one sync runs at a time.
 
 ## Setup
+
+When updating, always replace **all six** files. The Dashboard's *Version*
+row shows the release in use, and a sync stops if the files don't match.
 
 1. Open the Google Sheet, then **Extensions ▸ Apps Script**.
 2. Delete the old files: `parser.gs`, `router.gs`, `calendar.gs`, `menu.gs`.
@@ -108,13 +114,12 @@ other untagged events in the sync range, as the old version would have.
    same names (`Config`, `Ics`, `Events`, `CalendarSync`, `Sheets`, `Menu`) and
    paste in each file's contents. Save.
 5. Reload the spreadsheet. A **Calendar Tools** menu appears.
-6. Paste the ParentSquare calendar link
-   (`webcal://parentsquare.com/schools/47541/users/…/calendar.ics`) into the
-   **Value** cell of the **ParentSquare feed** row on the Settings tab. The
-   Settings tab appears after the first sync or preview, or via Calendar Tools ▸
-   Settings ▸ Open Settings tab. Or use **Calendar Tools ▸ Settings ▸ Set
-   ParentSquare feed link…**. **Check ParentSquare link** confirms it works.
-   Google asks you to authorize the script the first time.
+6. **Calendar Tools ▸ Set ParentSquare feed link…** and paste the ParentSquare
+   calendar link (`webcal://parentsquare.com/schools/47541/users/…/calendar.ics`).
+   A link pasted anywhere on the Settings tab also works; it's picked up at the
+   next sync. Google asks you to authorize the script the first time.
+   Then **Calendar Tools ▸ Check ParentSquare link** should list ParentSquare's
+   own posts and the copies of General.
 7. **Calendar Tools ▸ Preview**, then check the Dashboard, Events and
    ParentSquare tabs.
 8. **Calendar Tools ▸ Sync now.**
