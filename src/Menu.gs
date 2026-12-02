@@ -1,0 +1,254 @@
+/**
+ * Menu.gs: the Calendar Tools menu and the sync run itself.
+ */
+
+function onOpen() {
+  const ui = SpreadsheetApp.getUi();
+  ui.createMenu('Calendar Tools')
+    .addItem('Sync now', 'syncNow')
+    .addItem('Preview (no calendar changes)', 'previewSync')
+    .addSeparator()
+    .addItem('Hide selected events', 'hideSelectedEvents')
+    .addSeparator()
+    .addItem('Turn on hourly auto-sync', 'turnOnAutoSync')
+    .addItem('Turn off auto-sync', 'turnOffAutoSync')
+    .addSeparator()
+    .addSubMenu(ui.createMenu('Settings')
+      .addItem('Open Settings tab', 'openSettings')
+      .addItem('Set ParentSquare feed link…', 'setParentSquareLink')
+      .addItem('Delete old tabs from the previous version…', 'deleteOldTabs'))
+    .addToUi();
+}
+
+function syncNow() { runSync_({ preview: false, interactive: true }); }
+function previewSync() { runSync_({ preview: true, interactive: true }); }
+/** Run by the hourly trigger. */
+function scheduledSync() { runSync_({ preview: false, interactive: false }); }
+
+function runSync_(opts) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15 * 1000)) {
+    notify_(opts, 'A sync is already running. Try again in a minute.');
+    return;
+  }
+  const summary = { mode: opts.preview ? 'Preview' : 'Sync', startedAt: new Date(), errors: [], warnings: [], calendars: [] };
+  try {
+    toast_(opts.preview ? 'Building a preview…' : 'Syncing calendars…', -1);
+    // Old triggers would fail every hour now that their functions are gone.
+    if (removeTriggersFor_(OLD_TRIGGER_FUNCTIONS_)) {
+      summary.warnings.push('Removed a scheduled run left from the previous version. Use Calendar Tools ▸ Turn on hourly auto-sync to schedule syncs again.');
+    }
+    const config = readConfig_();
+    const tz = Session.getScriptTimeZone();
+    if (tz !== 'America/New_York') {
+      summary.warnings.push('The script\'s time zone is ' + tz + ', not America/New_York, so event times may be off. ' +
+        'Fix it in Extensions ▸ Apps Script ▸ Project Settings ▸ Time zone.');
+    }
+    const window = syncWindow_(config, summary.startedAt);
+
+    const websiteVevents = parseIcs_(fetchIcs_(config.websiteFeedUrl));
+    if (!websiteVevents.length) {
+      throw new Error('The website feed came back empty, so nothing was changed. Check the feed link on the Settings tab.');
+    }
+    // If ParentSquare can't be read the whole sync stops: going ahead without it
+    // would put the duplicates back on General until the next run.
+    const psUrl = getParentSquareUrl_();
+    const psVevents = psUrl ? parseIcs_(fetchIcs_(psUrl)) : [];
+    if (!psUrl) {
+      summary.warnings.push('The ParentSquare feed link isn\'t set, so ParentSquare duplicates are not being removed. ' +
+        'Set it with Calendar Tools ▸ Settings ▸ Set ParentSquare feed link.');
+    }
+
+    const plan = planSync_({
+      websiteVevents: websiteVevents,
+      psVevents: psVevents,
+      config: config,
+      window: window,
+      hiddenIds: readHiddenIds_(),
+    });
+
+    calendarTargets_(config).forEach(target => {
+      const desired = [];
+      target.names.forEach(name => (plan.calendars[name] || []).forEach(e => desired.push(e)));
+      try {
+        const r = syncCalendar_(target, desired, window, opts.preview);
+        summary.calendars.push(r);
+        r.errors.forEach(msg => summary.errors.push(r.calendar + ': ' + msg));
+      } catch (err) {
+        summary.calendars.push({ calendar: target.names.join(' + '), failed: err.message });
+        summary.errors.push(err.message);
+      }
+    });
+
+    writeEventsSheet_(plan.rows);
+    writeParentSquareSheet_(plan);
+    summary.counts = {
+      website: plan.website.length,
+      posts: plan.posts.length,
+      matched: plan.posts.filter(p => p.matches.length).length,
+      copies: plan.copies,
+    };
+  } catch (err) {
+    summary.fatal = err.message;
+    console.error(err.stack || err);
+  } finally {
+    summary.finishedAt = new Date();
+    try {
+      writeDashboard_(summary);
+      arrangeTabs_();
+    } catch (err) {
+      console.error('Could not write the Dashboard: ' + err);
+    }
+    lock.releaseLock();
+  }
+
+  if (summary.fatal) {
+    toast_('Sync failed. See the Dashboard tab.', 10);
+    if (opts.interactive) {
+      SpreadsheetApp.getUi().alert('Calendar sync failed', summary.fatal, SpreadsheetApp.getUi().ButtonSet.OK);
+      return;
+    }
+    throw new Error(summary.fatal); // Google emails the owner when a scheduled run fails
+  }
+  const msg = opts.preview
+    ? 'Preview ready. Nothing was changed. See the Dashboard and Events tabs.'
+    : (summary.errors.length ? 'Finished with problems. See the Dashboard tab.' : 'Calendars are up to date.');
+  toast_(msg, 8);
+}
+
+function hideSelectedEvents() {
+  const ui = SpreadsheetApp.getUi();
+  const sheet = SpreadsheetApp.getActiveSheet();
+  if (sheet.getName() !== SHEETS_.events) {
+    ui.alert('Hide events', 'Go to the Events tab, select the rows of the events to hide, then choose this again.', ui.ButtonSet.OK);
+    return;
+  }
+  const rowNumbers = [];
+  const list = sheet.getActiveRangeList();
+  (list ? list.getRanges() : [sheet.getActiveRange()]).forEach(range => {
+    for (let r = range.getRow(); r <= range.getLastRow(); r++) {
+      if (r > 1 && rowNumbers.indexOf(r) === -1) rowNumbers.push(r);
+    }
+  });
+  if (!rowNumbers.length) {
+    ui.alert('Hide events', 'Select one or more event rows first (not the header).', ui.ButtonSet.OK);
+    return;
+  }
+  const data = sheet.getDataRange().getValues();
+  const header = data[0];
+  const col = name => header.indexOf(name);
+  const hidden = hiddenSheet_();
+  const already = readHiddenIds_();
+  const add = [];
+  rowNumbers.sort((a, b) => a - b).forEach(r => {
+    const row = data[r - 1];
+    if (!row) return;
+    const id = String(row[col('Event ID')]).trim();
+    if (!id || already.has(id)) return;
+    already.add(id);
+    add.push([id, row[col('Event')], row[col('Date')], new Date()].map(safeCell_));
+  });
+  if (add.length) {
+    const start = hidden.getLastRow() + 1;
+    hidden.getRange(start, 1, add.length, 4).setValues(add);
+    hidden.getRange(start, 3, add.length, 1).setNumberFormat('ddd, mmm d, yyyy');
+    hidden.getRange(start, 4, add.length, 1).setNumberFormat('mmm d, yyyy h:mm am/pm');
+  }
+  ui.alert('Hide events',
+    add.length
+      ? add.length + ' event(s) added to the Hidden tab. They come off the calendars at the next sync.\n\n' +
+        'To bring one back, delete its row on the Hidden tab.'
+      : 'Those events are already hidden.',
+    ui.ButtonSet.OK);
+}
+
+function turnOnAutoSync() {
+  removeSyncTriggers_();
+  ScriptApp.newTrigger('scheduledSync').timeBased().everyHours(1).create();
+  SpreadsheetApp.getUi().alert('Auto-sync is on', 'The calendars will sync every hour. ' +
+    'If a scheduled sync fails, Google emails you and the Dashboard tab says why.', SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+function turnOffAutoSync() {
+  const removed = removeSyncTriggers_();
+  SpreadsheetApp.getUi().alert('Auto-sync is off',
+    removed ? 'Scheduled syncs are turned off. Use Calendar Tools ▸ Sync now when needed.' : 'Auto-sync was not on.',
+    SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+/** Functions from the previous version that old triggers may still call. */
+const OLD_TRIGGER_FUNCTIONS_ = ['syncAllCalendars', 'parseICS_to_OUTPUT', 'distributeToSites'];
+
+/** Removes the hourly trigger and any left from the previous version. Returns how many were removed. */
+function removeSyncTriggers_() {
+  return removeTriggersFor_(['scheduledSync'].concat(OLD_TRIGGER_FUNCTIONS_));
+}
+
+function removeTriggersFor_(functionNames) {
+  let removed = 0;
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (functionNames.indexOf(t.getHandlerFunction()) !== -1) {
+      ScriptApp.deleteTrigger(t);
+      removed++;
+    }
+  });
+  return removed;
+}
+
+function openSettings() {
+  settingsSheet_().activate();
+}
+
+function setParentSquareLink() {
+  const ui = SpreadsheetApp.getUi();
+  const saved = !!getParentSquareUrl_();
+  const response = ui.prompt('ParentSquare feed link',
+    'Paste the ParentSquare calendar link (webcal://parentsquare.com/…/calendar.ics).\n' +
+    'It is stored privately in the script, not in this sheet.' +
+    (saved ? '\n\nA link is already saved. A new one replaces it; leave this empty and click OK to remove it.' : ''),
+    ui.ButtonSet.OK_CANCEL);
+  if (response.getSelectedButton() !== ui.Button.OK) return;
+  const url = response.getResponseText().trim();
+  const props = PropertiesService.getScriptProperties();
+  if (!url) {
+    if (saved) props.deleteProperty(PS_URL_PROPERTY_);
+  } else if (!/^(webcal|https?):\/\/([a-z0-9-]+\.)*parentsquare\.com\/\S+$/i.test(url)) {
+    ui.alert('That doesn\'t look like a ParentSquare calendar link. Nothing was changed.');
+    return;
+  } else {
+    props.setProperty(PS_URL_PROPERTY_, url);
+  }
+  settingsSheet_();
+  updateParentSquareStatus_();
+  ui.alert(url ? 'Saved. The next sync will check ParentSquare for duplicates.' : 'Removed.');
+}
+
+/** Removes the tabs the previous version used (OUTPUT and one per site). */
+function deleteOldTabs() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ours = Object.keys(SHEETS_).map(k => SHEETS_[k]);
+  const names = ['OUTPUT', 'General / Unassigned'].concat(DEFAULTS_.sites.map(s => s.name));
+  const found = names.filter(n => ours.indexOf(n) === -1).map(n => ss.getSheetByName(n)).filter(Boolean);
+  if (!found.length) {
+    ui.alert('There are no old tabs to delete.');
+    return;
+  }
+  const answer = ui.alert('Delete old tabs?',
+    'These tabs were used by the previous version and are no longer needed:\n\n' +
+    found.map(s => '• ' + s.getName()).join('\n') +
+    '\n\nThe Events tab now shows every event and which calendar it goes on. Delete them?',
+    ui.ButtonSet.YES_NO);
+  if (answer !== ui.Button.YES) return;
+  found.forEach(s => ss.deleteSheet(s));
+  ui.alert(found.length + ' tab(s) deleted.');
+}
+
+function toast_(message, seconds) {
+  try { SpreadsheetApp.getActiveSpreadsheet().toast(message, 'Calendar Tools', seconds); } catch (err) { /* no UI */ }
+}
+
+function notify_(opts, message) {
+  if (opts.interactive) SpreadsheetApp.getUi().alert(message);
+  else console.log(message);
+}

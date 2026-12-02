@@ -1,0 +1,241 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:icalendar-ruby
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:P94M Calendar
+BEGIN:VTIMEZONE
+TZID:America/New_York
+BEGIN:DAYLIGHT
+DTSTART:20270314T030000
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+RRULE:FREQ=YEARLY;BYDAY=2SU;BYMONTH=3
+TZNAME:EDT
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:20261101T010000
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+RRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11
+TZNAME:EST
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:98239992@parentsquare.com
+DTSTART;TZID=America/New_York:20261202T100000
+CLASS:PUBLIC
+DESCRIPTION:\n\nOn Behalf of District 75 Manhattan PC's\n\nUnderstanding Yo
+ ur Child's IEP\n\n \n\n📆 When? Wednesday\, ...
+SUMMARY:D75 MPC: Understanding Your Child's IEP
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:lsabirn5pfqqgedju0b007prko
+DTSTART;TZID=America/New_York:20261209T100000
+DTEND;TZID=America/New_York:20261209T120000
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63594525/
+SUMMARY:D75 MPC: Easy Evening Routines
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:mb5f0c6cuirgebsro052cef5i0
+DTSTART;TZID=America/New_York:20261210T180000
+DTEND;TZID=America/New_York:20261210T200000
+CLASS:PUBLIC
+DESCRIPTION:Sign up to to the link using this zoom link. https://zoom.us/me
+ eting/register/TI-TZM8mTD6biwfgvtN2Zg#/registration Read more: https://www
+ .p94m.org/apps/events/54528753/
+SUMMARY:P94M's December PTA Meeting
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:97507590@parentsquare.com
+DTSTART;TZID=America/New_York:20261212T100000
+DTEND;TZID=America/New_York:20261212T150000
+CLASS:PUBLIC
+DESCRIPTION:\n\nOn Behalf of District 75\n\nStress Free Saturday\n\n \n\n
+ 📆 When? Saturday\, December 12\, 2026\, from 10...
+SUMMARY:District 75 Stress Free Saturday
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:ltm0rk3fs79kfrbqehjbq2l8kk
+DTSTART;TZID=America/New_York:20261212T100000
+DTEND;TZID=America/New_York:20261212T160000
+CLASS:PUBLIC
+DESCRIPTION:District 75 Presents Stress Free Saturday. In Collaboration wit
+ h Brooklyn Borough President Antonio Reynoso Join Us for A Day of Rejuvena
+ tion and Reconnection. ​ Mini Massages\, Wellness Drinks\, Guided Breath
+ ing\, Yoga Practice\, Crafting\, Raffles\, 1-on-1 Wellness Sessions\, Heal
+ thy Read more: https://www.p94m.org/apps/events/62565001/
+SUMMARY:Stress Free Saturdays
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:a4phopjagpu2d12oqqv33jj0k8
+DTSTART;TZID=America/New_York:20261215T110000
+DTEND;TZID=America/New_York:20261215T120000
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604647/
+SUMMARY:P94M School Leadership Team
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:d7onlghaotkhnf0a4f82k79rfk
+DTSTART;TZID=America/New_York:20261216T100000
+DTEND;TZID=America/New_York:20261216T120000
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63595673/
+SUMMARY:D75 MPC: Easy Evening Routines
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:4kcp3n93cmb5j5gadpkreksqk8
+DTSTART;VALUE=DATE:20261224
+DTEND;VALUE=DATE:20261225
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:t1s9mh99o7tdo5r0rr2hqd9u4g
+DTSTART;VALUE=DATE:20261225
+DTEND;VALUE=DATE:20261226
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:82kg7i0k7gbs4bp3k3ahq04g0s
+DTSTART;VALUE=DATE:20261226
+DTEND;VALUE=DATE:20261227
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:sgr81rrr30pkednaak526sctu0
+DTSTART;VALUE=DATE:20261227
+DTEND;VALUE=DATE:20261228
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:tbkcudjk62e2fgm11v1adqgcio
+DTSTART;VALUE=DATE:20261228
+DTEND;VALUE=DATE:20261229
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:duq76mnmvfjej09dfmv582veuc
+DTSTART;VALUE=DATE:20261229
+DTEND;VALUE=DATE:20261230
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:6qm2sa48l3ulvdhsk40c7vfo1o
+DTSTART;VALUE=DATE:20261230
+DTEND;VALUE=DATE:20261231
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:mih84o3553l2efbbvc9icmge4k
+DTSTART;VALUE=DATE:20261231
+DTEND;VALUE=DATE:20270101
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:toh7krofac19viqd38tsr3shhs
+DTSTART;VALUE=DATE:20270101
+DTEND;VALUE=DATE:20270102
+CLASS:PUBLIC
+DESCRIPTION:Read more: https://www.p94m.org/apps/events/63604321/
+SUMMARY:School Closed - Winter Recess
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:tqtdoc03vd26l7b3n3v8hhq9e0
+DTSTART;TZID=America/New_York:20270114T180000
+DTEND;TZID=America/New_York:20270114T200000
+CLASS:PUBLIC
+DESCRIPTION:Sign up to to the link using this zoom link. https://zoom.us/me
+ eting/register/TI-TZM8mTD6biwfgvtN2Zg#/registration Read more: https://www
+ .p94m.org/apps/events/54534834/
+SUMMARY:P94M's January PTA Meeting
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:1rt27ake8qbvv9l91ct53l5htk
+DTSTART;TZID=America/New_York:20270211T180000
+DTEND;TZID=America/New_York:20270211T200000
+CLASS:PUBLIC
+DESCRIPTION:Sign up to to the link using this zoom link. https://zoom.us/me
+ eting/register/TI-TZM8mTD6biwfgvtN2Zg#/registration Read more: https://www
+ .p94m.org/apps/events/54536112/
+SUMMARY:P94M's February PTA Meeting
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:8s5t3j5l72l12423ca19ahbk1o
+DTSTART;TZID=America/New_York:20270311T180000
+DTEND;TZID=America/New_York:20270311T200000
+CLASS:PUBLIC
+DESCRIPTION:Sign up to to the link using this zoom link. https://zoom.us/me
+ eting/register/TI-TZM8mTD6biwfgvtN2Zg#/registration Read more: https://www
+ .p94m.org/apps/events/54536116/
+SUMMARY:P94M's March PTA Meeting
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:4ml3dlppgjj2649vjoflmg1h88
+DTSTART;TZID=America/New_York:20270408T180000
+DTEND;TZID=America/New_York:20270408T200000
+CLASS:PUBLIC
+DESCRIPTION:Sign up to to the link using this zoom link. https://zoom.us/me
+ eting/register/TI-TZM8mTD6biwfgvtN2Zg#/registration Read more: https://www
+ .p94m.org/apps/events/54536123/
+SUMMARY:P94M's April PTA Meeting
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:ogbs609va1eq3spr336pdpq8k8
+DTSTART;TZID=America/New_York:20270507T180000
+DTEND;TZID=America/New_York:20270507T200000
+CLASS:PUBLIC
+DESCRIPTION:Sign up to to the link using this zoom link. https://zoom.us/me
+ eting/register/TI-TZM8mTD6biwfgvtN2Zg#/registration Read more: https://www
+ .p94m.org/apps/events/54536127/
+SUMMARY:P94M's May PTA Meeting
+END:VEVENT
+BEGIN:VEVENT
+DTSTAMP:20261202T175644Z
+UID:otduv46u9hp9jatb6isjraeg00
+DTSTART;TZID=America/New_York:20270611T180000
+DTEND;TZID=America/New_York:20270611T200000
+CLASS:PUBLIC
+DESCRIPTION:Sign up to to the link using this zoom link. https://zoom.us/me
+ eting/register/TI-TZM8mTD6biwfgvtN2Zg#/registration Read more: https://www
+ .p94m.org/apps/events/54536130/
+SUMMARY:P94M's June PTA Meeting
+END:VEVENT
+END:VCALENDAR

@@ -1,0 +1,11 @@
+{
+  "name": "p94m-calendar",
+  "private": true,
+  "description": "Google Apps Script that syncs the P94M website calendar to Google Calendars and removes ParentSquare duplicates",
+  "scripts": {
+    "test": "node tests/run-tests.js && node tests/smoke-test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
