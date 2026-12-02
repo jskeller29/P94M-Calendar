@@ -14,16 +14,22 @@ const MAX_OCCURRENCES_ = 1000;
 const MAX_RRULE_PERIODS_ = 5000;
 const DAY_MS_ = 24 * 60 * 60 * 1000;
 
-/** Downloads a feed. Accepts webcal:// links. */
-function fetchIcs_(url) {
-  const httpsUrl = freshFeedUrl_(url);
-  const response = UrlFetchApp.fetch(httpsUrl, { muteHttpExceptions: true, followRedirects: true });
+/**
+ * Downloads a feed. Accepts webcal:// links. `name` ("website", "ParentSquare")
+ * is used in error messages; the link itself never is, because the
+ * ParentSquare link contains a private token.
+ */
+function fetchIcs_(url, name) {
+  const label = 'the ' + (name || 'calendar') + ' feed';
+  const response = UrlFetchApp.fetch(freshFeedUrl_(url), { muteHttpExceptions: true, followRedirects: true });
   const code = response.getResponseCode();
-  if (code !== 200) {
-    // Only the host is shown: the ParentSquare link contains a private token.
-    throw new Error('Could not download the calendar feed from ' + feedHost_(httpsUrl) + ' (HTTP ' + code + ').');
+  if (code !== 200) throw new Error('Could not download ' + label + ' (HTTP ' + code + ').');
+  const text = response.getContentText('UTF-8');
+  if (text.indexOf('BEGIN:VCALENDAR') === -1) {
+    throw new Error(label.charAt(0).toUpperCase() + label.substring(1) + ' sent back something that isn\'t a calendar: "' +
+      (text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 100) || 'an empty page') + '"');
   }
-  return response.getContentText('UTF-8');
+  return text;
 }
 
 /** webcal:// → https://, and refreshes Edlio's "cb" cache-buster so we never get a stale copy. */
@@ -31,11 +37,6 @@ function freshFeedUrl_(url) {
   return String(url || '').trim()
     .replace(/^webcal:\/\//i, 'https://')
     .replace(/([?&]cb=)\d+/, '$1' + Date.now());
-}
-
-function feedHost_(url) {
-  const m = String(url).match(/^[a-z]+:\/\/([^/?#]+)/i);
-  return m ? m[1] : 'the feed';
 }
 
 /**

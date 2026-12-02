@@ -52,7 +52,7 @@ const SETTING_ROWS_ = [
   { key: 'websiteFeedUrl', label: 'Website (Edlio) feed', type: 'text',
     help: 'The p94m.org calendar feed. webcal:// links work too.' },
   { key: 'parentSquare', label: 'ParentSquare feed', type: 'status',
-    help: 'Kept privately in the script, not in this sheet. Change it with Calendar Tools ▸ Settings ▸ Set ParentSquare feed link.' },
+    help: 'Paste the ParentSquare calendar link into the Value cell (or use Calendar Tools ▸ Settings ▸ Set ParentSquare feed link). At the next sync it is moved into the script\'s private storage and replaced with "✓ Saved".' },
   { key: 'generalCalendarId', label: 'General calendar ID', type: 'text',
     help: 'The calendar ParentSquare imports. School-wide and unassigned events go here.' },
   { key: 'pastDays', label: 'Days of past events to keep in sync', type: 'number',
@@ -80,8 +80,14 @@ function readConfig_() {
   if (settingsAt >= 0) {
     for (let i = settingsAt + 1; i < values.length && String(values[i][0]).trim(); i++) {
       const row = SETTING_ROWS_.find(s => s.label === String(values[i][0]).trim());
-      if (!row || row.type === 'status') continue;
+      if (!row) continue;
       const v = values[i][1];
+      if (row.key === 'parentSquare') {
+        // A link pasted straight into this cell is moved into Script Properties.
+        const link = normalizeParentSquareLink_(v);
+        if (link) PropertiesService.getScriptProperties().setProperty(PS_URL_PROPERTY_, link);
+        continue;
+      }
       if (row.type === 'number') {
         const n = parseInt(v, 10);
         if (n >= 0) config[row.key] = n;
@@ -105,11 +111,19 @@ function readConfig_() {
     config.sites = sites;
   }
   if (!config.generalCalendarId) throw new Error('The General calendar ID on the Settings tab is empty.');
+  updateParentSquareStatus_();
   return config;
 }
 
 function getParentSquareUrl_() {
   return PropertiesService.getScriptProperties().getProperty(PS_URL_PROPERTY_) || '';
+}
+
+/** The link if `value` is a ParentSquare feed link (webcal://, https:// or no scheme), else ''. */
+function normalizeParentSquareLink_(value) {
+  let text = String(value || '').trim();
+  if (/^([a-z0-9-]+\.)*parentsquare\.com\//i.test(text)) text = 'https://' + text;
+  return /^(webcal|https?):\/\/([a-z0-9-]+\.)*parentsquare\.com\/\S+$/i.test(text) ? text : '';
 }
 
 function settingsSheet_() {
@@ -165,6 +179,8 @@ function updateParentSquareStatus_() {
   const row = values.findIndex(r => String(r[0]).trim() === label);
   if (row < 0) return;
   const saved = !!getParentSquareUrl_();
+  const help = SETTING_ROWS_.find(s => s.key === 'parentSquare').help;
+  sheet.getRange(row + 1, 3).setValue(help);
   sheet.getRange(row + 1, 2)
     .setValue(saved ? '✓ Saved' : 'Not set: duplicates are not checked')
     .setFontColor(saved ? '#188038' : '#c5221f');

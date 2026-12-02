@@ -59,6 +59,7 @@ with ParentSquare's title and start time and the website's other details.
 | Hide selected events | Select rows on the Events tab first. Those events come off the calendars. |
 | Turn on / off hourly auto-sync | Runs the sync every hour. Google emails you if a run fails. |
 | Settings ▸ Set ParentSquare feed link… | Stores the ParentSquare link privately (see below). |
+| Settings ▸ Check ParentSquare link | Downloads the saved feed and lists the ParentSquare posts in it. |
 | Settings ▸ Delete old tabs… | Removes `OUTPUT` and the per-site tabs from the previous version. |
 
 Tabs:
@@ -88,8 +89,11 @@ other untagged events in the sync range, as the old version would have.
 
 ### Safety checks
 
-- If the ParentSquare feed can't be downloaded, the sync stops without changing
+- If the ParentSquare feed can't be downloaded, sends back something that isn't
+  a calendar, or has no events at all, the sync stops without changing
   anything. Otherwise the duplicates would come back on General.
+- If no ParentSquare link is saved, the sync still runs, but the Dashboard and
+  the ParentSquare tab say in red that ParentSquare was not checked.
 - If the website feed comes back empty, the sync stops without changing anything.
 - Only one sync runs at a time.
 
@@ -104,8 +108,12 @@ other untagged events in the sync range, as the old version would have.
    same names (`Config`, `Ics`, `Events`, `CalendarSync`, `Sheets`, `Menu`) and
    paste in each file's contents. Save.
 5. Reload the spreadsheet. A **Calendar Tools** menu appears.
-6. **Calendar Tools ▸ Settings ▸ Set ParentSquare feed link…** and paste:
-   `webcal://parentsquare.com/schools/47541/users/<your id>/calendar.ics`.
+6. Paste the ParentSquare calendar link
+   (`webcal://parentsquare.com/schools/47541/users/…/calendar.ics`) into the
+   **Value** cell of the **ParentSquare feed** row on the Settings tab. The
+   Settings tab appears after the first sync or preview, or via Calendar Tools ▸
+   Settings ▸ Open Settings tab. Or use **Calendar Tools ▸ Settings ▸ Set
+   ParentSquare feed link…**. **Check ParentSquare link** confirms it works.
    Google asks you to authorize the script the first time.
 7. **Calendar Tools ▸ Preview**, then check the Dashboard, Events and
    ParentSquare tabs.
@@ -115,7 +123,9 @@ other untagged events in the sync range, as the old version would have.
 
 **The ParentSquare link is private.** It contains a personal access token, and
 this repository is public. It is kept in the script's Script Properties (Project
-Settings ▸ Script Properties), never in the code or the sheet. Don't commit it.
+Settings ▸ Script Properties), never in the code. A link pasted into the
+Settings tab is moved there at the next sync and the cell then shows "✓ Saved".
+Don't commit it.
 
 ### Using clasp instead of copy and paste
 
@@ -179,3 +189,6 @@ npm test
   Calendar services, starting from the General calendar's real contents, to
   check the first-run cleanup, duplicate removal, hiding, and that a second run
   changes nothing.
+- `tests/upgrade-path-test.js`: a first sync with no ParentSquare link, then the
+  link pasted into the Settings tab and a second sync that removes the
+  duplicates.

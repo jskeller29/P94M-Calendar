@@ -246,4 +246,25 @@ function installMocks(feeds) {
   };
 }
 
-module.exports = { installMocks };
+/**
+ * Sets up the state the previous version of the script left: the nine
+ * calendars, with General holding its real contents (fixtures/general.ics)
+ * as untagged events. Call after loading the src files.
+ */
+function seedFromOldVersion(env, generalIcs) {
+  const general = env.addCalendar(DEFAULTS_.generalCalendarId);
+  DEFAULTS_.sites.filter(s => s.calendarId).forEach(s => env.addCalendar(s.calendarId));
+  parseIcs_(generalIcs).forEach(v => {
+    const s = firstProp_(v, 'DTSTART');
+    const e = firstProp_(v, 'DTEND');
+    const start = parseIcsDateValue_(s.value, s.params);
+    const end = e ? parseIcsDateValue_(e.value, e.params).date : new Date(start.date.getTime());
+    general.add(propText_(v, 'SUMMARY'), start.date, end, start.allDay,
+      { description: propText_(v, 'DESCRIPTION'), location: propText_(v, 'LOCATION') },
+      propText_(v, 'UID').replace(/@google\.com$/, ''));
+  });
+  general.writes = 0;
+  return general;
+}
+
+module.exports = { installMocks, seedFromOldVersion };

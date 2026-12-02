@@ -4,16 +4,10 @@
 // saved Dec 2, 2026), i.e. events made by the old version of the script.
 // Run: node tests/smoke-test.js
 const assert = require('assert');
-const { loadSources, fixture, test, done } = require('./helpers');
-const { installMocks } = require('./apps-script-mock');
+const { loadSources, fixture, freezeNow, test, done } = require('./helpers');
+const { installMocks, seedFromOldVersion } = require('./apps-script-mock');
 
-// Freeze "now" at the moment the fixtures were saved.
-const RealDate = Date;
-const NOW = new RealDate(2026, 11, 2, 13, 30).getTime();
-globalThis.Date = class extends RealDate {
-  constructor(...args) { if (args.length) super(...args); else super(NOW); }
-  static now() { return NOW; }
-};
+freezeNow();
 
 const feeds = {
   'www.p94m.org': fixture('website.ics'),
@@ -25,18 +19,7 @@ console.error = (...args) => logged.push(args.join(' ')); // runSync_ logs failu
 loadSources(['Config.gs', 'Ics.gs', 'Events.gs', 'CalendarSync.gs', 'Sheets.gs', 'Menu.gs']);
 
 // --- Starting state: what the old version left behind -----------------------
-const general = env.addCalendar(DEFAULTS_.generalCalendarId);
-DEFAULTS_.sites.filter(s => s.calendarId).forEach(s => env.addCalendar(s.calendarId));
-parseIcs_(fixture('general.ics')).forEach(v => {
-  const s = firstProp_(v, 'DTSTART');
-  const e = firstProp_(v, 'DTEND');
-  const start = parseIcsDateValue_(s.value, s.params);
-  const end = e ? parseIcsDateValue_(e.value, e.params).date : new Date(start.date.getTime());
-  general.add(propText_(v, 'SUMMARY'), start.date, end, start.allDay,
-    { description: propText_(v, 'DESCRIPTION'), location: propText_(v, 'LOCATION') },
-    propText_(v, 'UID').replace(/@google\.com$/, ''));
-});
-general.writes = 0;
+const general = seedFromOldVersion(env, fixture('general.ics'));
 const seeded = general.events.length;
 
 const ss = env.ss;
@@ -156,27 +139,44 @@ test('hiding from another tab explains what to do', () => {
 
 console.log('\nSafety');
 
+/** Runs fn with a feed temporarily replaced (undefined = the download fails). */
+function withFeed(host, text, fn) {
+  const saved = feeds[host];
+  if (text === undefined) delete feeds[host]; else feeds[host] = text;
+  try { fn(); } finally { feeds[host] = saved; env.ui.alerts.length = 0; }
+}
+
 test('if ParentSquare can\'t be read, nothing changes (and scheduled runs report failure)', () => {
-  const saved = feeds['parentsquare.com'];
-  delete feeds['parentsquare.com'];
+  withFeed('parentsquare.com', undefined, () => {
+    resetWrites();
+    syncNow();
+    assert.strictEqual(totalWrites(), 0);
+    assert.ok(/✗ Failed: Could not download the ParentSquare feed \(HTTP 404\)/.test(dashboard()), dashboard());
+    assert.ok(/Calendar sync failed/.test(env.ui.alerts.pop()));
+    assert.throws(() => scheduledSync(), /Could not download the ParentSquare feed/);
+  });
+});
+
+test('ParentSquare sending a web page, or no events, stops the sync', () => {
   resetWrites();
-  syncNow();
+  withFeed('parentsquare.com', '<html><body><h1>Please sign in</h1></body></html>', () => {
+    syncNow();
+    assert.ok(/The ParentSquare feed sent back something that isn't a calendar: "Please sign in"/.test(dashboard()), dashboard());
+  });
+  withFeed('parentsquare.com', 'BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR', () => {
+    syncNow();
+    assert.ok(/ParentSquare feed came back with no events at all/.test(dashboard()), dashboard());
+  });
   assert.strictEqual(totalWrites(), 0);
-  assert.ok(/✗ Failed: Could not download the calendar feed from parentsquare\.com \(HTTP 404\)/.test(dashboard()));
-  assert.ok(/Calendar sync failed/.test(env.ui.alerts.pop()));
-  assert.throws(() => scheduledSync(), /parentsquare\.com/);
-  feeds['parentsquare.com'] = saved;
 });
 
 test('an empty website feed changes nothing', () => {
-  const saved = feeds['www.p94m.org'];
-  feeds['www.p94m.org'] = 'BEGIN:VCALENDAR\nEND:VCALENDAR';
   resetWrites();
-  syncNow();
+  withFeed('www.p94m.org', 'BEGIN:VCALENDAR\nEND:VCALENDAR', () => {
+    syncNow();
+    assert.ok(/website feed came back empty/.test(dashboard()));
+  });
   assert.strictEqual(totalWrites(), 0);
-  assert.ok(/website feed came back empty/.test(dashboard()));
-  env.ui.alerts.pop();
-  feeds['www.p94m.org'] = saved;
 });
 
 test('without a ParentSquare link it still syncs, and says duplicates aren\'t checked', () => {
@@ -216,6 +216,15 @@ test('Delete old tabs removes only the previous version\'s tabs', () => {
   env.ui.alerts.length = 0;
   deleteOldTabs();
   assert.ok(/no old tabs/.test(env.ui.alerts.pop()));
+});
+
+test('Check ParentSquare link reports what the feed holds', () => {
+  checkParentSquareLink();
+  const report = env.ui.alerts.pop();
+  assert.ok(/The link works/.test(report), report);
+  assert.ok(/2 ParentSquare post\(s\)/.test(report), report);
+  assert.ok(/D75 MPC: Understanding Your Child's IEP/.test(report), report);
+  assert.ok(/20 copies of our General calendar/.test(report), report);
 });
 
 test('Set ParentSquare feed link: rejects other links, saves a real one, can remove it', () => {

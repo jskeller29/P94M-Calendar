@@ -29,6 +29,16 @@ function testConfig(overrides) {
 
 const FIXTURE_NOW = new Date(2026, 11, 2, 13, 0); // Dec 2, 2026 1:00 PM Eastern
 
+/** Makes `new Date()` and Date.now() return Dec 2, 2026 1:30 PM Eastern, when the fixtures were saved. */
+function freezeNow() {
+  const RealDate = Date;
+  const now = new RealDate(2026, 11, 2, 13, 30).getTime();
+  globalThis.Date = class extends RealDate {
+    constructor(...args) { if (args.length) super(...args); else super(now); }
+    static now() { return now; }
+  };
+}
+
 let failures = 0;
 let passes = 0;
 function test(name, fn) {
@@ -46,4 +56,4 @@ function done() {
   if (failures) process.exitCode = 1;
 }
 
-module.exports = { loadSources, fixture, testConfig, FIXTURE_NOW, test, done };
+module.exports = { loadSources, fixture, testConfig, FIXTURE_NOW, freezeNow, test, done };

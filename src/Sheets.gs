@@ -92,16 +92,24 @@ function writeEventsSheet_(rows) {
   sheet.getRange(1, 1, Math.max(rows.length, 1) + 1, width).createFilter();
 }
 
-function writeParentSquareSheet_(plan) {
+function writeParentSquareSheet_(plan, checked) {
   const sheet = sheetNamed_(SHEETS_.parentSquare, 2, '#8e44ad');
   sheet.clear();
   const header = ['Date', 'Time', 'ParentSquare post', 'Same event on the website', 'What happened'];
-  const intro = plan.posts.length
-    ? 'ParentSquare\'s own posts with a calendar date. When one matches a website event, the website copy is left off General so ParentSquare doesn\'t show it twice.'
-    : 'No ParentSquare posts with a calendar date in range.';
-  sheet.getRange(1, 1).setValue(intro).setFontColor(MUTED_);
-  sheet.getRange(2, 1).setValue('The ParentSquare feed also had ' + plan.copies +
-    ' copies of our own General calendar. Those are ignored.').setFontColor(MUTED_);
+  let intro;
+  if (!checked) {
+    intro = '⚠ ParentSquare was NOT checked: no ParentSquare feed link is saved. Paste the link into the ' +
+      '"ParentSquare feed" row on the Settings tab (or use Calendar Tools ▸ Settings ▸ Set ParentSquare feed link), then sync again.';
+  } else if (plan.posts.length) {
+    intro = 'ParentSquare\'s own posts with a calendar date. When one matches a website event, the website copy is left off General so ParentSquare doesn\'t show it twice.';
+  } else {
+    intro = 'ParentSquare was checked: it has no posts of its own with a calendar date in range.';
+  }
+  sheet.getRange(1, 1).setValue(intro).setFontColor(checked ? MUTED_ : '#c5221f');
+  if (checked) {
+    sheet.getRange(2, 1).setValue('The ParentSquare feed also had ' + plan.copies +
+      ' copies of our own General calendar. Those are ignored.').setFontColor(MUTED_);
+  }
   sheet.getRange(3, 1, 1, header.length).setValues([header]);
   if (plan.posts.length) {
     const values = plan.posts.map(p => [

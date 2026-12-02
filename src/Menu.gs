@@ -16,6 +16,7 @@ function onOpen() {
     .addSubMenu(ui.createMenu('Settings')
       .addItem('Open Settings tab', 'openSettings')
       .addItem('Set ParentSquare feed link…', 'setParentSquareLink')
+      .addItem('Check ParentSquare link', 'checkParentSquareLink')
       .addItem('Delete old tabs from the previous version…', 'deleteOldTabs'))
     .addToUi();
 }
@@ -46,14 +47,19 @@ function runSync_(opts) {
     }
     const window = syncWindow_(config, summary.startedAt);
 
-    const websiteVevents = parseIcs_(fetchIcs_(config.websiteFeedUrl));
+    const websiteVevents = parseIcs_(fetchIcs_(config.websiteFeedUrl, 'website'));
     if (!websiteVevents.length) {
       throw new Error('The website feed came back empty, so nothing was changed. Check the feed link on the Settings tab.');
     }
     // If ParentSquare can't be read the whole sync stops: going ahead without it
     // would put the duplicates back on General until the next run.
     const psUrl = getParentSquareUrl_();
-    const psVevents = psUrl ? parseIcs_(fetchIcs_(psUrl)) : [];
+    const psVevents = psUrl ? parseIcs_(fetchIcs_(psUrl, 'ParentSquare')) : [];
+    if (psUrl && !psVevents.length) {
+      throw new Error('The ParentSquare feed came back with no events at all. It normally lists our General ' +
+        'calendar\'s events too, so something is wrong. Nothing was changed. ' +
+        'Calendar Tools ▸ Settings ▸ Check ParentSquare link shows what ParentSquare sent.');
+    }
     if (!psUrl) {
       summary.warnings.push('The ParentSquare feed link isn\'t set, so ParentSquare duplicates are not being removed. ' +
         'Set it with Calendar Tools ▸ Settings ▸ Set ParentSquare feed link.');
@@ -81,7 +87,7 @@ function runSync_(opts) {
     });
 
     writeEventsSheet_(plan.rows);
-    writeParentSquareSheet_(plan);
+    writeParentSquareSheet_(plan, !!psUrl);
     summary.counts = {
       website: plan.website.length,
       posts: plan.posts.length,
@@ -212,15 +218,47 @@ function setParentSquareLink() {
   const props = PropertiesService.getScriptProperties();
   if (!url) {
     if (saved) props.deleteProperty(PS_URL_PROPERTY_);
-  } else if (!/^(webcal|https?):\/\/([a-z0-9-]+\.)*parentsquare\.com\/\S+$/i.test(url)) {
+  } else if (!normalizeParentSquareLink_(url)) {
     ui.alert('That doesn\'t look like a ParentSquare calendar link. Nothing was changed.');
     return;
   } else {
-    props.setProperty(PS_URL_PROPERTY_, url);
+    props.setProperty(PS_URL_PROPERTY_, normalizeParentSquareLink_(url));
   }
   settingsSheet_();
   updateParentSquareStatus_();
   ui.alert(url ? 'Saved. The next sync will check ParentSquare for duplicates.' : 'Removed.');
+}
+
+/** Downloads the saved ParentSquare feed and says what's in it. */
+function checkParentSquareLink() {
+  const ui = SpreadsheetApp.getUi();
+  const url = getParentSquareUrl_();
+  if (!url) {
+    ui.alert('Check ParentSquare link', 'No ParentSquare link is saved. Paste it into the "ParentSquare feed" row ' +
+      'on the Settings tab, or use Calendar Tools ▸ Settings ▸ Set ParentSquare feed link.', ui.ButtonSet.OK);
+    return;
+  }
+  let text;
+  try {
+    text = fetchIcs_(url, 'ParentSquare');
+  } catch (err) {
+    ui.alert('Check ParentSquare link', 'The saved link didn\'t work.\n\n' + err.message, ui.ButtonSet.OK);
+    return;
+  }
+  const config = readConfig_();
+  const all = expandEvents_(parseIcs_(text), syncWindow_(config, new Date()), SOURCE_PARENTSQUARE_);
+  const posts = all.filter(isParentSquarePost_);
+  const tz = Session.getScriptTimeZone();
+  const lines = [
+    'The link works. In the sync range, ParentSquare\'s feed has:',
+    '',
+    '• ' + posts.length + ' ParentSquare post(s) with a calendar date' + (posts.length ? ':' : ''),
+  ];
+  posts.slice(0, 15).forEach(p => lines.push('     ' + Utilities.formatDate(p.start, tz, 'EEE MMM d') + ', ' +
+    timeLabel_(p) + ': ' + p.title));
+  lines.push('• ' + (all.length - posts.length) + ' copies of our General calendar (ignored)');
+  if (!all.length) lines.push('', 'No events at all is unusual: the feed normally includes our General calendar\'s events.');
+  ui.alert('Check ParentSquare link', lines.join('\n'), ui.ButtonSet.OK);
 }
 
 /** Removes the tabs the previous version used (OUTPUT and one per site). */
