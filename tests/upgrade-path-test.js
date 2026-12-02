@@ -1,7 +1,8 @@
 'use strict';
-// Upgrading the way it happened on Dec 2, 2026: the new code is pasted in and
-// synced once before the ParentSquare link is saved, then the link is pasted
-// straight into the Settings tab and synced again.
+// Upgrading the way it happened on Dec 2, 2026: the new code synced before
+// the ParentSquare link was given to the script (subscribing to the feed in
+// Google Calendar doesn't do that). Sync now now asks for the link; a link
+// pasted anywhere on the Settings tab also works.
 // Run: node tests/upgrade-path-test.js
 const assert = require('assert');
 const { loadSources, fixture, freezeNow, test, done } = require('./helpers');
@@ -18,33 +19,49 @@ const STRESS_FREE = 'ltm0rk3fs79kfrbqehjbq2l8kk'; // website copy of ParentSquar
 const IEP = '4na1solmlpr1atnqgmgsg0p848'; // website copy of ParentSquare's IEP workshop (today, already over)
 const LINK = 'webcal://parentsquare.com/schools/47541/users/someone/calendar.ics';
 
-test('first sync with no link: works, but the ParentSquare tab says it was NOT checked', () => {
-  syncNow();
+test('an hourly run with no link: syncs, but says ParentSquare was NOT checked', () => {
+  scheduledSync();
   const tab = ss.getSheetByName('ParentSquare').text();
   assert.ok(/ParentSquare was NOT checked: no ParentSquare feed link is saved/.test(tab), tab);
   assert.ok(/duplicate check \| Off/.test(ss.getSheetByName('Dashboard').text()));
   assert.ok(has(STRESS_FREE) && has(IEP), 'duplicates still on General');
 });
 
-test('a link pasted into the Settings tab is saved privately and used', () => {
-  const settings = ss.getSheetByName('Settings');
-  const row = settings.data.findIndex(r => r[0] === 'ParentSquare feed') + 1;
-  assert.strictEqual(settings.data[row - 1][1], 'Not set: duplicates are not checked');
-  settings.getRange(row, 2).setValue(LINK);
+test('Sync now asks for the missing link; Cancel syncs nothing', () => {
+  env.ui.promptAnswer = { button: 'CANCEL', text: '' };
+  const before = general.writes;
   syncNow();
-  assert.strictEqual(env.props.PARENTSQUARE_FEED_URL, LINK);
-  assert.strictEqual(settings.data[row - 1][1], '✓ Saved');
-  assert.ok(settings.text().indexOf('parentsquare.com/schools') === -1, 'link no longer visible in the sheet');
+  assert.strictEqual(general.writes, before);
+  assert.strictEqual(env.ss.toasts.pop(), 'Sync cancelled.');
 });
 
-test('...and the second sync removes both duplicates from General', () => {
+test('Sync now: a wrong link (e.g. the Google one) is refused and nothing syncs', () => {
+  env.ui.promptAnswer = { button: 'OK', text: 'https://calendar.google.com/calendar/ical/c_353ce%40group.calendar.google.com/public/basic.ics' };
+  syncNow();
+  assert.ok(/isn't a ParentSquare calendar link/.test(env.ui.alerts.pop()));
+  assert.strictEqual(env.props.PARENTSQUARE_FEED_URL, undefined);
+});
+
+test('Sync now: the link pasted into the prompt is saved and the duplicates come off General', () => {
+  env.ui.promptAnswer = { button: 'OK', text: LINK };
+  syncNow();
+  assert.strictEqual(env.props.PARENTSQUARE_FEED_URL, LINK);
   assert.ok(!has(STRESS_FREE), 'Stress Free Saturdays removed');
   assert.ok(!has(IEP), 'IEP workshop removed, even though it is already over');
   const tab = ss.getSheetByName('ParentSquare').text();
   assert.strictEqual((tab.match(/Website copy left off General/g) || []).length, 2, tab);
-  assert.ok(/Removed\n?/.test(ss.getSheetByName('Dashboard').text()));
   const row = ss.getSheetByName('Dashboard').data.find(r => r[0] === 'General');
   assert.strictEqual(row[4], 2, 'General: 2 removed');
+  const settings = ss.getSheetByName('Settings');
+  assert.strictEqual(settings.data.find(r => r[0] === 'ParentSquare feed')[1], '✓ Saved');
+  assert.ok(settings.text().indexOf('parentsquare.com/schools') === -1, 'link not in the sheet');
+});
+
+test('with the link saved, Sync now doesn\'t ask again', () => {
+  env.ui.promptAnswer = { button: 'CANCEL', text: '' };
+  const toasts = env.ss.toasts.length;
+  syncNow();
+  assert.ok(env.ss.toasts.slice(toasts).indexOf('Sync cancelled.') === -1);
 });
 
 test('a link pasted into any other cell of the Settings tab is picked up too', () => {
@@ -75,7 +92,7 @@ test('links are found with or without webcal:// or https://, ignoring text aroun
 
 test('all six files are the same release, and the Dashboard shows it', () => {
   assert.deepStrictEqual(outdatedFiles_(), []);
-  assert.deepStrictEqual(outdatedFiles_({ Config: 0, Ics: RELEASE_, Events: RELEASE_, CalendarSync: 2, Sheets: RELEASE_ }),
+  assert.deepStrictEqual(outdatedFiles_(Object.assign({}, FILE_RELEASES_, { Config: 0, CalendarSync: 2 })),
     ['Config.gs', 'CalendarSync.gs']);
   assert.ok(new RegExp('Version \\| Release ' + RELEASE_).test(ss.getSheetByName('Dashboard').text()));
 });

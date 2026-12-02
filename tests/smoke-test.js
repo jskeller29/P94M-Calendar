@@ -152,6 +152,7 @@ test('if ParentSquare can\'t be read, nothing changes (and scheduled runs report
     syncNow();
     assert.strictEqual(totalWrites(), 0);
     assert.ok(/✗ Failed: Could not download the ParentSquare feed \(HTTP 404\)/.test(dashboard()), dashboard());
+    assert.ok(/The last sync failed, so this tab is out of date/.test(ss.getSheetByName('ParentSquare').text()));
     assert.ok(/Calendar sync failed/.test(env.ui.alerts.pop()));
     assert.throws(() => scheduledSync(), /Could not download the ParentSquare feed/);
   });
@@ -182,7 +183,7 @@ test('an empty website feed changes nothing', () => {
 test('without a ParentSquare link it still syncs, and says duplicates aren\'t checked', () => {
   const link = env.props.PARENTSQUARE_FEED_URL;
   delete env.props.PARENTSQUARE_FEED_URL;
-  syncNow();
+  scheduledSync(); // an hourly run can't ask for the link
   assert.ok(/ParentSquare feed link isn't set/.test(dashboard()));
   assert.ok(generalIds().some(id => /^new/.test(id)), 'the duplicates come back on General');
   env.props.PARENTSQUARE_FEED_URL = link;
@@ -243,7 +244,7 @@ test('Set ParentSquare feed link: rejects other links, saves a real one, can rem
 
 test('triggers left by the previous version are removed', () => {
   env.triggers.push({ getHandlerFunction: () => 'syncAllCalendars' });
-  syncNow();
+  scheduledSync(); // the link was removed above; an hourly run doesn't ask for it
   assert.strictEqual(env.triggers.length, 0);
   assert.ok(/Removed a scheduled run left from the previous version/.test(dashboard()));
 });

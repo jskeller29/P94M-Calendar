@@ -54,7 +54,7 @@ with ParentSquare's title and start time and the website's other details.
 
 | Item | What it does |
 |---|---|
-| Sync now | Reads both feeds and updates the calendars. |
+| Sync now | Reads both feeds and updates the calendars. Asks for the ParentSquare link if it isn't saved yet. |
 | Preview (no calendar changes) | Same, but only fills in the tabs and shows what *would* change. |
 | Hide selected events | Select rows on the Events tab first. Those events come off the calendars. |
 | Set ParentSquare feed link… | Stores the ParentSquare link privately (see below). |
@@ -102,8 +102,8 @@ other untagged events in the sync range, as the old version would have.
 
 ## Setup
 
-When updating, always replace **all six** files. The Dashboard's *Version*
-row shows the release in use, and a sync stops if the files don't match.
+When updating, replace all six files. The Dashboard's *Version* row shows the
+release in use, and a sync stops and names any file that is out of date.
 
 1. Open the Google Sheet, then **Extensions ▸ Apps Script**.
 2. Delete the old files: `parser.gs`, `router.gs`, `calendar.gs`, `menu.gs`.
@@ -116,8 +116,10 @@ row shows the release in use, and a sync stops if the files don't match.
 5. Reload the spreadsheet. A **Calendar Tools** menu appears.
 6. **Calendar Tools ▸ Set ParentSquare feed link…** and paste the ParentSquare
    calendar link (`webcal://parentsquare.com/schools/47541/users/…/calendar.ics`).
-   A link pasted anywhere on the Settings tab also works; it's picked up at the
-   next sync. Google asks you to authorize the script the first time.
+   Sync now and Preview also ask for it if it's missing, and a link pasted
+   anywhere on the Settings tab works too. Subscribing to the feed in Google
+   Calendar does **not** give it to the script. Google asks you to authorize the
+   script the first time.
    Then **Calendar Tools ▸ Check ParentSquare link** should list ParentSquare's
    own posts and the copies of General.
 7. **Calendar Tools ▸ Preview**, then check the Dashboard, Events and

@@ -9,7 +9,7 @@
  */
 
 /** Release of this file. Menu.gs checks that all six files have the same one (see RELEASE_). */
-const RELEASE_SHEETS_ = 3;
+const RELEASE_SHEETS_ = 4;
 
 const EVENTS_HEADER_ = ['Date', 'Time', 'Event', 'Calendars', 'Status', 'Source', 'Sites', 'Location', 'Details', 'Link', 'Event ID'];
 const HIDDEN_HEADER_ = ['Event ID', 'Event', 'Date', 'Hidden on'];
@@ -129,6 +129,15 @@ function writeParentSquareSheet_(plan, checked) {
   }
   styleHeaderRow_(sheet, 3, header.length);
   setColumnWidths_(sheet, [125, 150, 300, 300, 420]);
+}
+
+/** After a failed sync, says at the top of the ParentSquare tab that its contents are out of date. */
+function markParentSquareTabStale_(message) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS_.parentSquare);
+  if (!sheet) return;
+  sheet.getRange(1, 1).setValue(safeCell_('⚠ The last sync failed, so this tab is out of date: ' + message))
+    .setFontColor('#c5221f');
+  sheet.getRange(2, 1).setValue('See the Dashboard tab.').setFontColor('#c5221f');
 }
 
 /** The Hidden tab. On first use it takes over the old "Deleted" tab and the IDs in it. */

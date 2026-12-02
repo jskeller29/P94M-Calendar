@@ -3,13 +3,16 @@
  */
 
 /**
- * The code's release. Every file declares its own (RELEASE_CONFIG_, ...);
- * bump all six together. The project is updated by pasting files into the
- * Apps Script editor, so this catches a file that was missed.
+ * The code's release, shown on the Dashboard. Every other file declares its
+ * own (RELEASE_CONFIG_, ...), and FILE_RELEASES_ lists the release each one
+ * must have. The project is updated by pasting files into the Apps Script
+ * editor, so this catches a file that was missed. When a file changes, bump
+ * its RELEASE_… constant, its entry here, and RELEASE_.
  */
-const RELEASE_ = 3;
+const RELEASE_ = 4;
+const FILE_RELEASES_ = { Config: 3, Ics: 3, Events: 3, CalendarSync: 3, Sheets: 4 };
 
-/** Files whose release doesn't match RELEASE_, e.g. ["Config.gs"]. */
+/** Files that aren't the release this Menu.gs expects, e.g. ["Config.gs"]. */
 function outdatedFiles_(releases) {
   const found = releases || {
     Config: typeof RELEASE_CONFIG_ === 'undefined' ? 0 : RELEASE_CONFIG_,
@@ -18,7 +21,7 @@ function outdatedFiles_(releases) {
     CalendarSync: typeof RELEASE_CALENDAR_SYNC_ === 'undefined' ? 0 : RELEASE_CALENDAR_SYNC_,
     Sheets: typeof RELEASE_SHEETS_ === 'undefined' ? 0 : RELEASE_SHEETS_,
   };
-  return Object.keys(found).filter(f => found[f] !== RELEASE_).map(f => f + '.gs');
+  return Object.keys(FILE_RELEASES_).filter(f => found[f] !== FILE_RELEASES_[f]).map(f => f + '.gs');
 }
 
 function onOpen() {
@@ -41,8 +44,41 @@ function onOpen() {
     .addToUi();
 }
 
-function syncNow() { runSync_({ preview: false, interactive: true }); }
-function previewSync() { runSync_({ preview: true, interactive: true }); }
+function syncNow() {
+  if (askForParentSquareLinkIfMissing_()) runSync_({ preview: false, interactive: true });
+}
+function previewSync() {
+  if (askForParentSquareLinkIfMissing_()) runSync_({ preview: true, interactive: true });
+}
+
+/**
+ * Before a sync started from the menu: if no ParentSquare link is saved, ask
+ * for it. Returns false if the sync should not go ahead.
+ */
+function askForParentSquareLinkIfMissing_() {
+  if (getParentSquareUrl_()) return true;
+  try { readConfig_(); } catch (err) { /* reported by the sync itself */ } // picks up a link pasted on Settings
+  if (getParentSquareUrl_()) return true;
+  const ui = SpreadsheetApp.getUi();
+  const response = ui.prompt('ParentSquare link needed',
+    'To stop ParentSquare showing events twice, the script reads ParentSquare\'s calendar feed. It needs the ' +
+    'link once. (Subscribing to it in Google Calendar doesn\'t give it to the script.)\n\n' +
+    'Paste the ParentSquare calendar link: webcal://parentsquare.com/schools/…/calendar.ics',
+    ui.ButtonSet.OK_CANCEL);
+  if (response.getSelectedButton() !== ui.Button.OK) {
+    toast_('Sync cancelled.', 5);
+    return false;
+  }
+  const url = normalizeParentSquareLink_(response.getResponseText());
+  if (!url) {
+    ui.alert('ParentSquare link needed', 'That isn\'t a ParentSquare calendar link (it should contain ' +
+      'parentsquare.com/). Nothing was synced.', ui.ButtonSet.OK);
+    return false;
+  }
+  PropertiesService.getScriptProperties().setProperty(PS_URL_PROPERTY_, url);
+  updateParentSquareStatus_();
+  return true;
+}
 /** Run by the hourly trigger. */
 function scheduledSync() { runSync_({ preview: false, interactive: false }); }
 
@@ -122,6 +158,7 @@ function runSync_(opts) {
   } catch (err) {
     summary.fatal = err.message;
     console.error(err.stack || err);
+    try { markParentSquareTabStale_(err.message); } catch (e) { /* Sheets.gs older than release 4 */ }
   } finally {
     summary.finishedAt = new Date();
     try {
