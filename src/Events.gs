@@ -5,18 +5,20 @@
  *                          ├─► planSync_ ─► events per calendar + rows for the tabs
  *   ParentSquare feed ─────┘
  *
- * The General calendar is imported into ParentSquare, so ParentSquare's feed
- * holds two kinds of events:
- *   - copies of our General calendar: ignored, since we made them;
+ * ParentSquare imports our calendars (General and the site calendars), so its
+ * feed holds two kinds of events:
+ *   - copies of our calendars' events: ignored, since we made them;
  *   - ParentSquare's own posts (UID "…@parentsquare.com").
  * When one of ParentSquare's own posts is the same event as a website event,
- * the website event is left off General. Otherwise ParentSquare would show it twice.
+ * the website event is left off all our calendars. Otherwise ParentSquare would
+ * show it twice. Posts themselves are never copied onto our calendars, for the
+ * same reason.
  *
  * Plain JavaScript only (no Apps Script services), so tests/run-tests.js covers it.
  */
 
 /** Release of this file. Menu.gs checks that all six files have the same one (see RELEASE_). */
-const RELEASE_EVENTS_ = 3;
+const RELEASE_EVENTS_ = 4;
 
 const GENERAL_ = 'General';
 const SOURCE_WEBSITE_ = 'Website';
@@ -66,35 +68,25 @@ function planSync_(input) {
     const sites = detectSites_(e, config.sites);
     let targets = calendarsFor_(sites, config);
     let status = STATUS_.onCalendar;
-    let pushed = e;
-    e.wasOnGeneral = targets.indexOf(GENERAL_) !== -1;
+    e.wouldBeOn = targets;
     if (isHidden(e)) {
       targets = [];
       status = STATUS_.hidden;
     } else if (e.replacedBy) {
-      targets = targets.filter(t => t !== GENERAL_);
+      // ParentSquare imports every one of our calendars, so a copy on any of them shows up twice there.
+      targets = [];
       status = STATUS_.duplicate;
-      if (targets.length) pushed = mergeWithPost_(e, e.replacedBy);
     }
     e.targets = targets;
-    targets.forEach(t => addTo(t, pushed));
+    targets.forEach(t => addTo(t, e));
     rows.push(sheetRow_(e, sites, targets, status, config));
   });
 
   posts.forEach(p => {
-    let sites = [];
-    let targets = [];
-    if (!p.matches.length) {
-      // Unmatched posts can go on a site calendar, never on General:
-      // ParentSquare already shows its own posts, so a General copy would show up twice.
-      sites = detectSites_(p, config.sites);
-      targets = sites.length ? calendarsFor_(sites, config).filter(t => t !== GENERAL_) : [];
-    }
+    // ParentSquare already shows its own posts; a copy on one of our calendars would show up twice.
     p.isHidden = isHidden(p);
-    if (p.isHidden) targets = [];
-    p.targets = targets;
-    targets.forEach(t => addTo(t, p));
-    rows.push(sheetRow_(p, sites, targets, STATUS_.post, config));
+    p.targets = [];
+    rows.push(sheetRow_(p, detectSites_(p, config.sites), [], STATUS_.post, config));
   });
 
   rows.sort((a, b) => (a.start - b.start) || a.title.localeCompare(b.title));
@@ -318,20 +310,6 @@ function calendarsFor_(sites, config) {
   return names;
 }
 
-/**
- * The version of a website event put on site calendars when ParentSquare has
- * a post for it: ParentSquare's title and time, the website's other details.
- */
-function mergeWithPost_(e, posts) {
-  const post = posts[0];
-  const merged = Object.assign({}, e, { title: post.title });
-  if (posts.length === 1 && post.matches.length === 1 && post.allDay === e.allDay) {
-    merged.start = post.start;
-    merged.end = (post.hasEnd && post.end > post.start) ? post.end : new Date(post.start.getTime() + (e.end - e.start));
-  }
-  return merged;
-}
-
 /** Plain-text description: Edlio's HTML cleaned up, plus video call and "Read more" links. */
 function buildDescription_(raw, url, conferenceUrl) {
   let text = htmlToText_(raw)
@@ -384,15 +362,12 @@ function decodeEntities_(text) {
 function postOutcome_(post) {
   if (post.isHidden) return 'Hidden by you.';
   if (post.matches.length) {
-    const kept = [];
-    post.matches.forEach(e => (e.targets || []).forEach(t => { if (kept.indexOf(t) === -1) kept.push(t); }));
-    let text = post.matches.some(e => e.wasOnGeneral)
-      ? 'Website copy left off General, so ParentSquare shows this event once.'
-      : 'The website event isn\'t on General, so there was nothing to remove.';
-    if (kept.length) text += ' Still on ' + kept.join(', ') + ', with ParentSquare\'s title and time.';
-    return text;
+    const was = [];
+    post.matches.forEach(e => (e.wouldBeOn || []).forEach(t => { if (was.indexOf(t) === -1) was.push(t); }));
+    return was.length
+      ? 'Website copy left off ' + was.join(', ') + ', so ParentSquare shows this event once.'
+      : 'Matches a website event, which is hidden.';
   }
-  if (post.targets.length) return 'No matching website event. Added to ' + post.targets.join(', ') + '.';
   return 'No matching website event. Nothing to do: it\'s already in ParentSquare.';
 }
 

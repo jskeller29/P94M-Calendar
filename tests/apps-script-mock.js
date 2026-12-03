@@ -202,6 +202,7 @@ function installMocks(feeds) {
       getUi: () => ui,
       WrapStrategy: { CLIP: 'CLIP' },
       newConditionalFormatRule: () => chain({ build: () => ({}) }),
+      flush: () => {},
     },
     CalendarApp: { getCalendarById: id => calendars[id] || null },
     UrlFetchApp: {

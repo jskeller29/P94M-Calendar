@@ -64,7 +64,7 @@ test('Settings tab: defaults written, read back the same, link never shown', () 
 test('ParentSquare tab explains both posts', () => {
   const text = ss.getSheetByName('ParentSquare').text();
   assert.ok(/20 copies of our own General calendar/.test(text));
-  assert.strictEqual((text.match(/Website copy left off General/g) || []).length, 2, text);
+  assert.strictEqual((text.match(/Website copy left off General,/g) || []).length, 2, text);
 });
 
 console.log('\nMenu: Sync now (first run after upgrading)');

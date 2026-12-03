@@ -265,28 +265,28 @@ test('hiding: a whole series by UID, one day by Event ID, old "UID::n" entries',
   assert.strictEqual(series.rows.filter(r => r.status === STATUS_.hidden).length, 9);
 });
 
-test('a site event with a ParentSquare post stays on its site calendar with ParentSquare\'s title and time', () => {
+test('a site event with a ParentSquare post comes off its site calendar too (ParentSquare imports it)', () => {
+  // Dec 3, 2026: ParentSquare showed "397 Circus Performance December 9th!" twice, its own post
+  // plus the copy it imports from the P94M @ 397 calendar.
   const ics = [
-    'BEGIN:VEVENT', 'UID:500@www.p94m.org#20261215', 'SUMMARY:(188) Holiday Concert', 'URL:https://www.p94m.org/apps/events/500/',
-    'CATEGORIES:P94M Events\\, P94M @ P188M', 'LOCATION:The Island School',
-    'DTSTART;TZID=US/Eastern:20261215T100000', 'DTEND;TZID=US/Eastern:20261215T120000', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:64136790@www.p94m.org#20261209', 'SUMMARY:(397) Circus Performance',
+    'URL:https://www.p94m.org/apps/events/64136790/', 'CATEGORIES:P94M Events\\, P94M @ P397M',
+    'DTSTART;TZID=US/Eastern:20261209T093000', 'DTEND;TZID=US/Eastern:20261209T103000', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:500@www.p94m.org#20261216', 'SUMMARY:(276) Winter Wonderland',
+    'CATEGORIES:P94M Events\\, P94M @ P276M',
+    'DTSTART;TZID=US/Eastern:20261216T100000', 'DTEND;TZID=US/Eastern:20261216T120000', 'END:VEVENT',
   ].join('\n');
-  const ps = ['BEGIN:VEVENT', 'UID:111@parentsquare.com', 'SUMMARY:P188M Holiday Concert!',
-    'DTSTART;TZID=America/New_York:20261215T103000', 'END:VEVENT'].join('\n');
+  const ps = ['BEGIN:VEVENT', 'UID:98697490@parentsquare.com', 'SUMMARY:397 Circus Performance December 9th!',
+    'DTSTART;TZID=America/New_York:20261209T093000', 'DTEND;TZID=America/New_York:20261209T103000', 'END:VEVENT'].join('\n');
   const cfg = testConfig();
   const plan = planSync_({ websiteVevents: parseIcs_(ics), psVevents: parseIcs_(ps), config: cfg,
     window: syncWindow_(cfg, FIXTURE_NOW), hiddenIds: new Set() });
-  assert.strictEqual(plan.calendars.General, undefined);
-  const [e] = plan.calendars['P94M @ 188'];
-  assert.strictEqual(e.title, 'P188M Holiday Concert!');
-  assert.strictEqual(e.start.getHours() * 60 + e.start.getMinutes(), 630);
-  assert.strictEqual(e.end - e.start, 2 * 60 * 60 * 1000, 'keeps the website event\'s length');
-  assert.strictEqual(e.location, 'The Island School');
-  assert.strictEqual(e.key, '500@www.p94m.org#20261215');
-  assert.ok(/isn't on General/.test(postOutcome_(plan.posts[0])));
+  assert.deepStrictEqual(Object.keys(plan.calendars), ['P94M @ 276'], 'only Winter Wonderland is on a calendar');
+  assert.strictEqual(postOutcome_(plan.posts[0]), 'Website copy left off P94M @ 397, so ParentSquare shows this event once.');
+  assert.strictEqual(plan.rows.find(r => r.title === '(397) Circus Performance').status, STATUS_.duplicate);
 });
 
-test('a ParentSquare post with no website event goes on its site calendar, never General', () => {
+test('ParentSquare posts are never copied onto our calendars, even when they name a site', () => {
   const ps = [
     'BEGIN:VEVENT', 'UID:222@parentsquare.com', 'SUMMARY:(15) Pizza party', 'DTSTART;VALUE=DATE:20261218', 'END:VEVENT',
     'BEGIN:VEVENT', 'UID:333@parentsquare.com', 'SUMMARY:Bake sale', 'DTSTART;VALUE=DATE:20261219', 'END:VEVENT',
@@ -294,10 +294,9 @@ test('a ParentSquare post with no website event goes on its site calendar, never
   const cfg = testConfig();
   const plan = planSync_({ websiteVevents: [], psVevents: parseIcs_(ps), config: cfg,
     window: syncWindow_(cfg, FIXTURE_NOW), hiddenIds: new Set() });
-  assert.deepStrictEqual(Object.keys(plan.calendars), ['P94M @ 15']);
-  assert.strictEqual(plan.calendars['P94M @ 15'][0].key, 'ps:222@parentsquare.com');
-  assert.ok(/Added to P94M @ 15/.test(postOutcome_(plan.posts[0])));
-  assert.ok(/already in ParentSquare/.test(postOutcome_(plan.posts[1])));
+  assert.deepStrictEqual(Object.keys(plan.calendars), []);
+  assert.strictEqual(plan.rows.find(r => r.title === '(15) Pizza party').sites, '15');
+  plan.posts.forEach(p => assert.ok(/already in ParentSquare/.test(postOutcome_(p))));
 });
 
 test('labels for the Events tab', () => {

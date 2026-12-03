@@ -9,8 +9,8 @@
  * editor, so this catches a file that was missed. When a file changes, bump
  * its RELEASE_… constant, its entry here, and RELEASE_.
  */
-const RELEASE_ = 4;
-const FILE_RELEASES_ = { Config: 3, Ics: 3, Events: 3, CalendarSync: 3, Sheets: 4 };
+const RELEASE_ = 5;
+const FILE_RELEASES_ = { Config: 3, Ics: 3, Events: 4, CalendarSync: 3, Sheets: 5 };
 
 /** Files that aren't the release this Menu.gs expects, e.g. ["Config.gs"]. */
 function outdatedFiles_(releases) {
@@ -79,6 +79,24 @@ function askForParentSquareLinkIfMissing_() {
   updateParentSquareStatus_();
   return true;
 }
+/**
+ * Google Sheets sometimes refuses a call for a moment ("Service Spreadsheets
+ * failed while accessing document …"). Tries fn up to three times, pausing
+ * in between. `what` names the step in the error if every try fails.
+ */
+function withSheetRetry_(what, fn) {
+  const pauses = [2000, 6000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return fn();
+    } catch (err) {
+      if (attempt >= pauses.length) throw new Error(what + ': ' + err.message);
+      Utilities.sleep(pauses[attempt]);
+      try { SpreadsheetApp.flush(); } catch (e) { /* only a nudge */ }
+    }
+  }
+}
+
 /** Run by the hourly trigger. */
 function scheduledSync() { runSync_({ preview: false, interactive: false }); }
 
@@ -100,7 +118,7 @@ function runSync_(opts) {
     if (removeTriggersFor_(OLD_TRIGGER_FUNCTIONS_)) {
       summary.warnings.push('Removed a scheduled run left from the previous version. Use Calendar Tools ▸ Turn on hourly auto-sync to schedule syncs again.');
     }
-    const config = readConfig_();
+    const config = withSheetRetry_('Could not read the Settings tab', readConfig_);
     const tz = Session.getScriptTimeZone();
     if (tz !== 'America/New_York') {
       summary.warnings.push('The script\'s time zone is ' + tz + ', not America/New_York, so event times may be off. ' +
@@ -131,7 +149,7 @@ function runSync_(opts) {
       psVevents: psVevents,
       config: config,
       window: window,
-      hiddenIds: readHiddenIds_(),
+      hiddenIds: withSheetRetry_('Could not read the Hidden tab', readHiddenIds_),
     });
 
     calendarTargets_(config).forEach(target => {
@@ -147,8 +165,18 @@ function runSync_(opts) {
       }
     });
 
-    writeEventsSheet_(plan.rows);
-    writeParentSquareSheet_(plan, !!psUrl);
+    // The calendars are done at this point, so a tab that can't be written is
+    // a problem to report, not a failed sync.
+    [
+      ['The Events tab could not be updated', () => writeEventsSheet_(plan.rows)],
+      ['The ParentSquare tab could not be updated', () => writeParentSquareSheet_(plan, !!psUrl)],
+    ].forEach(([what, write]) => {
+      try {
+        withSheetRetry_(what, write);
+      } catch (err) {
+        summary.errors.push(err.message + ' (the calendars were updated). It will be rewritten at the next sync.');
+      }
+    });
     summary.counts = {
       website: plan.website.length,
       posts: plan.posts.length,
@@ -162,7 +190,7 @@ function runSync_(opts) {
   } finally {
     summary.finishedAt = new Date();
     try {
-      writeDashboard_(summary);
+      withSheetRetry_('Could not write the Dashboard', () => writeDashboard_(summary));
       arrangeTabs_();
     } catch (err) {
       console.error('Could not write the Dashboard: ' + err);
@@ -308,7 +336,7 @@ function checkParentSquareLink() {
     ui.alert('Check ParentSquare link', 'The saved link didn\'t work.\n\n' + err.message, ui.ButtonSet.OK);
     return;
   }
-  const config = readConfig_();
+  const config = withSheetRetry_('Could not read the Settings tab', readConfig_);
   const all = expandEvents_(parseIcs_(text), syncWindow_(config, new Date()), SOURCE_PARENTSQUARE_);
   const posts = all.filter(isParentSquarePost_);
   const tz = Session.getScriptTimeZone();

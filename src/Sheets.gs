@@ -9,7 +9,7 @@
  */
 
 /** Release of this file. Menu.gs checks that all six files have the same one (see RELEASE_). */
-const RELEASE_SHEETS_ = 4;
+const RELEASE_SHEETS_ = 5;
 
 const EVENTS_HEADER_ = ['Date', 'Time', 'Event', 'Calendars', 'Status', 'Source', 'Sites', 'Location', 'Details', 'Link', 'Event ID'];
 const HIDDEN_HEADER_ = ['Event ID', 'Event', 'Date', 'Hidden on'];
@@ -104,7 +104,7 @@ function writeParentSquareSheet_(plan, checked) {
     intro = '⚠ ParentSquare was NOT checked: no ParentSquare feed link is saved. Use Calendar Tools ▸ ' +
       'Set ParentSquare feed link… (or paste the link anywhere on the Settings tab), then sync again.';
   } else if (plan.posts.length) {
-    intro = 'ParentSquare\'s own posts with a calendar date. When one matches a website event, the website copy is left off General so ParentSquare doesn\'t show it twice.';
+    intro = 'ParentSquare\'s own posts with a calendar date. When one matches a website event, the website copy is left off our calendars so ParentSquare doesn\'t show it twice.';
   } else {
     intro = 'ParentSquare was checked: it has no posts of its own with a calendar date in range.';
   }
@@ -240,7 +240,7 @@ function writeDashboard_(summary) {
   [
     'Each sync reads the website calendar and ParentSquare, then updates the Google calendars: adds new events, changes edited ones, removes deleted ones.',
     'Sites come from the website\'s categories (P94M @ P15M, …). Events for every site, or for no site, go on General; Clinton events go on General.',
-    'General is imported into ParentSquare. When ParentSquare has its own post for an event, the website copy is left off General so families don\'t see it twice. See the ParentSquare tab.',
+    'ParentSquare imports General and the site calendars. When ParentSquare has its own post for an event, the website copy is left off all of them so families don\'t see it twice. See the ParentSquare tab.',
     'To take an event off the calendars: select its row on the Events tab, then Calendar Tools ▸ Hide selected events.',
     'Events added to these calendars by hand are never touched.',
   ].forEach(t => push('• ' + t));

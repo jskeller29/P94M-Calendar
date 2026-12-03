@@ -7,21 +7,23 @@ doesn't show events twice.
 ## How the calendars fit together
 
 ```
- p94m.org (Edlio) calendar ──► this script ──► General calendar ──► imported into ParentSquare
-                                    │     └──► site calendars (P94M @ 15, @ 51, @ 188, …)
+ p94m.org (Edlio) calendar ──► this script ──► General calendar ─────────────┐
+                                    │     └──► site calendars (P94M @ 15, …) ──┴─► imported into ParentSquare
                                     │
  ParentSquare calendar feed ────────┘   (read only, to find duplicates)
 ```
 
 ParentSquare's calendar feed holds two kinds of events:
 
-- **Copies of our General calendar.** ParentSquare imports it, so everything we put
-  on General comes back in its feed. The script ignores these.
+- **Copies of our calendars.** ParentSquare imports General and the site
+  calendars, so everything we put on them comes back in its feed. The script
+  ignores these.
 - **ParentSquare's own posts.** When someone posts in ParentSquare and adds a
   calendar date, it appears in the feed with an ID ending `@parentsquare.com`.
 
 If one of ParentSquare's own posts is the same event as a website event, the
-website event is **left off General**, so families see it once in ParentSquare,
+website event is **left off all our calendars** (General and the site
+calendars), so families see it once in ParentSquare,
 not twice. Two events count as the same when they are on the same day, start
 within 60 minutes of each other, and share most of their title words. Words like
 "District 75"/"D75", punctuation, curly quotes and plurals don't count, so
@@ -41,12 +43,15 @@ Sites come from the website's categories (`P94M @ P15M`, `P94M @ P188M`, …). A
 event with no site category can still be placed by its title or location, e.g.
 `(15: Grades 3-5) Solar One`, `P276M …`, `@ 188`.
 
-A ParentSquare post with no matching website event never goes on General
-(ParentSquare already shows it). If its title names a site, it goes on that
-site's calendar.
+ParentSquare posts are never copied onto our calendars: ParentSquare already
+shows them, and it would import the copy back.
 
-If a matched website event also belongs on site calendars, it stays on them,
-with ParentSquare's title and start time and the website's other details.
+Most website events are tagged with every site, so they count as school-wide
+and go on General only. A site calendar only gets events for some of the
+sites (for example `(276) Winter Wonderland`). To put school-wide events on
+every site calendar as well, tick *Also put school-wide events on site
+calendars* on the Settings tab. Families who see both General and a site
+calendar in ParentSquare would then see those events twice.
 
 ## The spreadsheet
 
@@ -99,6 +104,10 @@ other untagged events in the sync range, as the old version would have.
 - If the six script files aren't all the same release (one was missed when
   updating), the sync stops and the Dashboard names the out-of-date files.
 - Only one sync runs at a time.
+- If Google Sheets briefly refuses a request ("Service Spreadsheets failed while
+  accessing document…"), the script tries again twice. If the Events or
+  ParentSquare tab still can't be written, the calendars are still updated and
+  the Dashboard lists it under Problems.
 
 ## Setup
 

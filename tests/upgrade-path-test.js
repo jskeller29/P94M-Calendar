@@ -49,7 +49,7 @@ test('Sync now: the link pasted into the prompt is saved and the duplicates come
   assert.ok(!has(STRESS_FREE), 'Stress Free Saturdays removed');
   assert.ok(!has(IEP), 'IEP workshop removed, even though it is already over');
   const tab = ss.getSheetByName('ParentSquare').text();
-  assert.strictEqual((tab.match(/Website copy left off General/g) || []).length, 2, tab);
+  assert.strictEqual((tab.match(/Website copy left off General,/g) || []).length, 2, tab);
   const row = ss.getSheetByName('Dashboard').data.find(r => r[0] === 'General');
   assert.strictEqual(row[4], 2, 'General: 2 removed');
   const settings = ss.getSheetByName('Settings');
@@ -88,6 +88,30 @@ test('links are found with or without webcal:// or https://, ignoring text aroun
   assert.strictEqual(normalizeParentSquareLink_('https://example.com/calendar.ics'), '');
   assert.strictEqual(normalizeParentSquareLink_('https://calendar.google.com/calendar/ical/c_353ce%40group.calendar.google.com/public/basic.ics'), '');
   assert.strictEqual(normalizeParentSquareLink_('✓ Saved'), '');
+});
+
+test('a Google Sheets error while writing a tab is retried, and never undoes a calendar sync', () => {
+  const real = writeEventsSheet_;
+  const sheetsError = () => new Error('Service Spreadsheets failed while accessing document with id 1abc.');
+  try {
+    let calls = 0;
+    globalThis.writeEventsSheet_ = rows => { if (++calls === 1) throw sheetsError(); return real(rows); };
+    syncNow();
+    assert.strictEqual(calls, 2, 'retried once');
+    assert.ok(/Result \| ✓ Finished/.test(ss.getSheetByName('Dashboard').text()));
+
+    globalThis.writeEventsSheet_ = () => { throw sheetsError(); };
+    delete general.events.find(e => e.id !== STRESS_FREE && e.getTag('p94mKey'));
+    const before = general.writes;
+    syncNow();
+    const dash = ss.getSheetByName('Dashboard').text();
+    assert.ok(/Finished with problems/.test(dash), dash);
+    assert.ok(/The Events tab could not be updated: Service Spreadsheets failed.*the calendars were updated/.test(dash), dash);
+    assert.strictEqual(env.ui.alerts.filter(a => /sync failed/i.test(a)).length, 0, 'no failure alert');
+    assert.ok(general.writes >= before);
+  } finally {
+    globalThis.writeEventsSheet_ = real;
+  }
 });
 
 test('all six files are the same release, and the Dashboard shows it', () => {
